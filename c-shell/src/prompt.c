@@ -85,7 +85,7 @@ int display_prompt(const shellState* shell) {
         }
     }
 
-    if(printf("<%s@%s:%s>\n", shell->username,shell->hostname, display_path) < 0) {
+    if(printf("<%s@%s:%s> ", shell->username,shell->hostname, display_path) < 0) {
         return -1;
         //error
     }

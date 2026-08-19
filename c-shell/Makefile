@@ -1,0 +1,31 @@
+CC = gcc
+
+CFLAGS = -std=c2x \
+         -D_POSIX_C_SOURCE=200809L \
+         -D_XOPEN_SOURCE=700 \
+         -Wall \
+         -Wextra \
+         -Werror \
+         -Wno-unused-parameter \
+         -fno-asm \
+         -Iinclude
+
+TARGET = shell.out
+
+SRC = src/main.c \
+      src/prompt.c
+
+OBJ = $(SRC:.c=.o)
+
+.PHONY: all clean
+
+all: $(TARGET)
+
+$(TARGET): $(OBJ)
+	$(CC) $(CFLAGS) $(OBJ) -o $(TARGET)
+
+src/%.o: src/%.c
+	$(CC) $(CFLAGS) -c $< -o $@
+
+clean:
+	rm -f $(OBJ) $(TARGET)

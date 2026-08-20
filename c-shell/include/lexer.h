@@ -9,14 +9,16 @@ typedef enum {
     TOKEN_GT,
     TOKEN_GTGT, 
     TOKEN_WORD
-} tokenType;
+} TokenType;
 
-typedef struct {
-    tokenType type; // number
+typedef struct Token{
+    TokenType type; // number
     char* value; // what word or char or char* wtever
-} token;
+    struct Token* next;
+} Token;
 
-int lexer(const char* line, token **tokens); //2d array of tokenns
-void free_tokens(token *tokens, int count);
+int lexer(const char* line, Token **tokens); 
+
+void free_tokens(Token *tokens);
 
 #endif

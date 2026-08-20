@@ -8,6 +8,16 @@
 // make  isoperator 
 // isword if not operator whitespace, quote or escaped
 
+const char* TokenTypeNames[] = {
+    "TOKEN_PIPE",
+    "TOKEN_AMP",
+    "TOKEN_SEMI",
+    "TOKEN_LT",
+    "TOKEN_GT",
+    "TOKEN_GTGT",
+    "TOKEN_WORD"
+};
+
 void append_token(Token **head, Token **tail, Token* new_token) {
     if (*head == NULL) {
         *head = new_token;
@@ -116,7 +126,7 @@ int add_word(const char *value, size_t length, Token **head, Token **tail) {
 }
 
 int append_char(char **buffer, size_t *length, size_t *capacity, char c) {
-    if (*length + 1 >= *capacity) {
+    if (*length + 2 > *capacity) {
         size_t new_capacity;
 
         if (*capacity == 0) {
@@ -137,6 +147,7 @@ int append_char(char **buffer, size_t *length, size_t *capacity, char c) {
 
     (*buffer)[*length] = c;
     (*length)++;
+    (*buffer)[*length] = '\0';
 
     return 0;
 }
@@ -154,7 +165,7 @@ int lexer(const char *line, Token **tokens) {
     size_t i = 0;
 
     while (line[i] != '\0') {// for the whole input
-        if (isspace(line[i])) {
+        if (isspace((unsigned char)line[i])) {
             i++;
             continue;
         }
@@ -176,7 +187,7 @@ int lexer(const char *line, Token **tokens) {
         while (line[i] != '\0') { // for each word cuz we went through spaces
             char c = line[i];
 
-            if (isspace(c)) {
+            if (isspace((unsigned char)c)) {
                 break; 
             }
 
@@ -186,7 +197,7 @@ int lexer(const char *line, Token **tokens) {
 
             if (c == '\\') {
                 i++;
-                if (line[i] == '\0') { // if next is terminated 
+                if (line[i] == '\0' || line[i] == '\n') { // if next is terminated 
                     free(buffer);
                     free_tokens(*tokens);
                     *tokens = NULL;

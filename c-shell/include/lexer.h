@@ -11,6 +11,8 @@ typedef enum {
     TOKEN_WORD
 } TokenType;
 
+extern const char* TokenTypeNames[];
+
 typedef struct Token{
     TokenType type; // number
     char* value; // what word or char or char* wtever

@@ -13,7 +13,9 @@ CFLAGS = -std=c2x \
 TARGET = shell.out
 
 SRC = src/main.c \
-      src/prompt.c
+      src/prompt.c \
+      src/lexer.c \
+      src/token.c
 
 OBJ = $(SRC:.c=.o)
 

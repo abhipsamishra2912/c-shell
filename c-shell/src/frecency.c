@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <time.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #define MAX_ENTRIES 1024
 
@@ -49,7 +50,7 @@ static int load_entries(const char* file_path, FrecencyEntry *entries, size_t *c
 
     *count = 0;
 
-    while(count < MAX_ENTRIES) {
+    while(*count < MAX_ENTRIES) {
         FrecencyEntry* entry = &entries[*count];
 
         if (fscanf(file, "%4095[^\t]\t%lld\t%lld\n", entry->path, &entry->frequency, &entry->last_visit) != 3) {
@@ -118,7 +119,7 @@ int find_frecency(const char* file_path, const char* query, char* result, size_t
     FrecencyEntry entries[MAX_ENTRIES];
     size_t count = 0;
     
-    if (load_entries(file_path, entries, count) == -1) return -1;
+    if (load_entries(file_path, entries, &count) == -1) return -1;
 
     int found = 0;
     size_t best_index = 0;

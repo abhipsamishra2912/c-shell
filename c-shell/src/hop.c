@@ -1,16 +1,52 @@
 #include "hop.h"
+#include "frecency.h"
 
 #include <stdio.h>
 #include <limits.h>
 #include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
+#include <pwd.h>
 
 static int get_current_directory(char *buffer, size_t size) {
     if (getcwd(buffer, size) == NULL) {
         perror("hop: getcwd");
         return -1;
     }
+
+    return 0;
+}
+
+static int get_frecency_file(char *buffer, size_t size) {
+    const char* user_home = getenv("HOME");
+
+    if (user_home == NULL) return -1;
+
+    int written = snprintf(buffer, size, "%s/.cshell_frecency", user_home);
+
+    if (written < 0 || (size_t)written >= size) {
+        return -1;
+    }
+
+    return 0;
+}
+
+static int record_successful_hop(shellState* shell, const char *old_dir) {
+    char frecency_file[PATH_MAX];
+
+    if (get_frecency_file(frecency_file, sizeof(frecency_file)) == -1) return 0;
+
+    char new_dir[PATH_MAX];
+
+    if (get_current_directory(new_dir, sizeof(new_dir)) == -1) return -1;
+
+    if (snprintf(shell->previous_dir, sizeof(shell->previous_dir), "%s", old_dir) < 0) {
+        return -1;
+    }
+
+    shell->has_previous_dir = 1;
+
+    if(update_frecency(frecency_file, new_dir) == -1) return 0;
 
     return 0;
 }
@@ -28,7 +64,7 @@ static int change_directory(shellState* shell, const char* path) {
 
     shell->has_previous_dir = 1;
 
-    return 0;
+    return record_successful_hop(shell, old_dir);;
 }
 
 static int hop_one(shellState* shell, const char* arg) {

@@ -1,6 +1,7 @@
 #include "prompt.h"
 #include "lexer.h"
 #include "token.h"
+#include "parser.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,12 +37,17 @@ int main() {
             continue;
         }
 
-        Token *current = tokens;
-
-        while(current != NULL) {
-            printf("%s: [%s]\n", TokenTypeNames[current->type], current->value);
-            current = current->next;
+        if (parse(tokens) == -1) {
+            fprintf(stderr, "cshell: invalid syntax\n");
+            continue;
         }
+
+        // Token *current = tokens;
+
+        // while(current != NULL) {
+        //     printf("%s: [%s]\n", TokenTypeNames[current->type], current->value);
+        //     current = current->next;
+        // }
 
         free_tokens(tokens);
 

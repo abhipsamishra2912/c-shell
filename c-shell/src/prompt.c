@@ -51,6 +51,8 @@ int prompt_init(shellState* shell) {
     }
 
     shell->hostname[sizeof(shell->hostname) - 1] = '\0';
+    shell->has_previous_dir = 0;
+    shell->previous_dir[0] = '\0';
 
     return 0;
 }

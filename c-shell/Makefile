@@ -18,7 +18,8 @@ SRC = src/main.c \
       src/token.c \
       src/parser.c \
       src/hop.c \
-      src/frecency.c
+      src/frecency.c \
+      src/reveal.c
 
 OBJ = $(SRC:.c=.o)
 

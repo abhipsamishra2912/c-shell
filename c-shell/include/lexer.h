@@ -7,6 +7,4 @@ extern const char* TokenTypeNames[];
 
 int lexer(const char* line, Token **tokens); 
 
-void free_tokens(Token *tokens);
-
 #endif

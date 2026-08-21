@@ -19,17 +19,6 @@ const char* TokenTypeNames[] = {
     "TOKEN_WORD"
 };
 
-void append_token(Token **head, Token **tail, Token* new_token) {
-    if (*head == NULL) {
-        *head = new_token;
-        *tail = new_token;
-    }
-    else {
-        (*tail)->next = new_token;
-        *tail = new_token;
-    }
-}
-
 int is_operator_char(char c) {
     return c == '|' || c == '&' || c == ';' || c == '<' || c == '>';
 }

@@ -17,4 +17,8 @@ typedef struct Token{
     struct Token* next;
 } Token;
 
+void free_tokens(Token *tokens);
+
+void append_token(Token **head, Token **tail, Token* new_token);
+
 #endif

@@ -2,10 +2,11 @@
 #include "lexer.h"
 #include "token.h"
 #include "parser.h"
+#include "hop.h"
 
 #include <stdio.h>
 #include <stdlib.h>
-
+#include <string.h>
 
 int main() {
     shellState shell;
@@ -42,6 +43,44 @@ int main() {
             continue;
         }
 
+        if (tokens == NULL) continue;
+
+        if (tokens->type == TOKEN_WORD && tokens->value != NULL && strcmp(tokens->value, "hop") == 0) {
+            int argc = 0;
+            Token *current = tokens->next;
+
+            while (current != NULL) {
+                if (current->type != TOKEN_WORD) {
+                    break;
+                }
+
+                argc++;
+                current = current->next;
+            }
+
+            char **argv = NULL;
+
+            if (argc > 0) {
+                argv = malloc((size_t)argc * sizeof(char *));
+
+                if (argv == NULL) {
+                    fprintf(stderr, "cshell: memory allocation failed\n");
+                    free_tokens(tokens);
+                    continue;
+                }
+
+                current = tokens->next;
+
+                for (int i = 0; i < argc; i++) {
+                    argv[i] = current->value;
+                    current = current->next;
+                }
+            }
+
+            hop(&shell, argc, argv);
+
+            free(argv);
+        }
         // Token *current = tokens;
 
         // while(current != NULL) {

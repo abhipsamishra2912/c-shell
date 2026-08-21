@@ -15,7 +15,8 @@ TARGET = shell.out
 SRC = src/main.c \
       src/prompt.c \
       src/lexer.c \
-      src/token.c
+      src/token.c \
+      src/parser.c
 
 OBJ = $(SRC:.c=.o)
 

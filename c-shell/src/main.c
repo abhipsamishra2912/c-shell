@@ -4,6 +4,7 @@
 #include "parser.h"
 #include "hop.h"
 #include "reveal.h"
+#include "peek.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -55,7 +56,6 @@ int main() {
             Token *current = tokens->next;
 
             while (current != NULL) {
-
                 if (current->type != TOKEN_WORD) {
                     break;
                 }
@@ -118,12 +118,43 @@ int main() {
                 free(argv);
             }
         }
+        else if (tokens->type == TOKEN_WORD && tokens->value != NULL && strcmp(tokens->value, "peek") == 0) {
+            int argc = 0;
 
+            Token *current = tokens;
+
+            while (current != NULL && current->type == TOKEN_WORD) {
+                argc++;
+                current = current->next;
+            }
+
+            if (argc > 0) {
+                char **argv = malloc((size_t)argc * sizeof(*argv));
+
+                if (argv == NULL) {
+                    fprintf(stderr, "cshell: memory allocation failed\n");
+                    free_tokens(tokens);
+                    continue;
+                }
+
+                current = tokens;
+
+                for (int i = 0; i < argc; i++) {
+                    argv[i] = current->value;
+                    current = current->next;
+
+                }
+
+                execute_peek(argc - 1, argv + 1);
+                printf("\n");
+
+                free(argv);
+            }
+        }
+        
         free_tokens(tokens);
     }
 
-             
-      
         // Token *current = tokens;
 
         // while(current != NULL) {

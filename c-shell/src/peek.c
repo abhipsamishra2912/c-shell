@@ -123,46 +123,48 @@ static int reverse_regular_file(int fd, int number, long long *global_line_numbe
     long long total_nonempty = 0;
     long long start_number = *global_line_number;
 
-    if (number) { // -n
-        if (count_nonempty_lines(fd, &total_nonempty) < 0) 
+    if (number) {
+        if (count_nonempty_lines(fd, &total_nonempty) < 0)
             return -1;
     }
 
-    off_t file_size = lseek(fd, 0, SEEK_END); // offt is used for file sizes
-    // lseek puts fd to end of file using SEEKEND
-    if (file_size == (off_t)-1) return -1; // means it failed 
+    off_t file_size = lseek(fd, 0, SEEK_END);
+    if (file_size == (off_t)-1) return -1;
 
     off_t current_end = file_size;
     char *line = NULL;
-
-    size_t line_size = 0;
-    size_t line_capacity = 0;
+    size_t line_size = 0, line_capacity = 0;
     long long printed_nonempty = 0;
+
+    int have_found_any_delim = 0;   // true after the first '\n' in the WHOLE file scan
 
     while (current_end > 0) {
         off_t chunk_start = (current_end > BUFFER_SIZE) ? current_end - BUFFER_SIZE : 0;
         size_t chunk_size = (size_t)(current_end - chunk_start);
 
-        if (lseek(fd, chunk_start, SEEK_SET) == (off_t)-1) { //seekset file offset is set to offset bytes
-            free(line);
-            return -1; // failed
+        if (lseek(fd, chunk_start, SEEK_SET) == (off_t)-1) { 
+            free(line); 
+            return -1; 
         }
 
         char buffer[BUFFER_SIZE];
         ssize_t bytes_read = read(fd, buffer, chunk_size);
-        if (bytes_read < 0) {
-            free(line);
-            return -1;
+        if (bytes_read < 0) { 
+            free(line); 
+            return -1; 
         }
 
-        int found_newline_in_chunk = 0;
+        ssize_t right_bound = bytes_read; // exclusive end of the unflushed segment (buffer-relative)
 
         for (ssize_t i = bytes_read - 1; i >= 0; i--) {
-            if (buffer[i] == '\n') {
-                found_newline_in_chunk = 1;
+            if (buffer[i] != '\n') continue;
 
-                size_t prefix_length = (size_t)i + 1;
-                size_t new_size = prefix_length + line_size;
+            size_t seg_len = (size_t)(right_bound - (i + 1));
+            int is_eof = !have_found_any_delim;
+            have_found_any_delim = 1;
+
+            if (!(is_eof && seg_len == 0 && line_size == 0)) {
+                size_t new_size = seg_len + line_size;
 
                 if (new_size > line_capacity) {
                     size_t new_cap = line_capacity == 0 ? 256 : line_capacity;
@@ -172,48 +174,46 @@ static int reverse_regular_file(int fd, int number, long long *global_line_numbe
                     }
 
                     char *new_line = realloc(line, new_cap);
+
                     if (!new_line) { 
                         free(line); 
                         return -1; 
                     }
-
                     line = new_line;
                     line_capacity = new_cap;
                 }
+                if (seg_len > 0) {
+                    memmove(line + seg_len, line, line_size);
+                    memcpy(line, buffer + i + 1, seg_len);
 
-                memmove(line + prefix_length, line, line_size); // copy n bytes from src to dest even if overlap
-                // cuz line already contains part of currline
-                // like move existing to right and then put new onleft when readin gin reverse
-                memcpy(line, buffer, prefix_length);
-                line_size = new_size;
+                    line_size = new_size;
+                }
 
                 int is_nonempty = 0;
-                for (size_t j = 0; j < line_size; j++) {
+                for (size_t j = 0; j < line_size; j++)
                     if (line[j] != '\n') { 
                         is_nonempty = 1; 
                         break; 
-                    }
                 }
 
                 long long current_line_num = 0;
-                if (number && is_nonempty) { // -n
+                if (number && is_nonempty)
                     current_line_num = start_number + total_nonempty - printed_nonempty;
-                }
 
-                if (print_line(line, line_size, number, current_line_num) < 0) {
+                if (print_line(line, line_size, number && is_nonempty, current_line_num) < 0) {
                     free(line);
                     return -1;
                 }
-
                 if (is_nonempty) printed_nonempty++;
                 line_size = 0;
-                current_end = chunk_start + i;
-                break;
             }
+
+            right_bound = i;
         }
 
-        if (!found_newline_in_chunk) { 
-            size_t new_size = (size_t)bytes_read + line_size;
+        size_t rem = (size_t)right_bound;
+        if (rem > 0) {
+            size_t new_size = rem + line_size;
 
             if (new_size > line_capacity) {
                 size_t new_cap = line_capacity == 0 ? 256 : line_capacity;
@@ -227,33 +227,33 @@ static int reverse_regular_file(int fd, int number, long long *global_line_numbe
                     free(line); 
                     return -1; 
                 }
+
                 line = new_line;
                 line_capacity = new_cap;
             }
-
-            memmove(line + bytes_read, line, line_size);
-            memcpy(line, buffer, bytes_read);
+            memmove(line + rem, line, line_size);
+            memcpy(line, buffer, rem);
+            // copy n bytes from src to dest even if overlap
+                // cuz line already contains part of currline
+                // like move existing to right and then put new onleft when readin gin reverse
 
             line_size = new_size;
-            current_end = chunk_start;
         }
+
+        current_end = chunk_start;
     }
 
-    if (line_size > 0) {
+    if (file_size > 0) {  // avoid printing blank line
         int is_nonempty = 0;
-        for (size_t i = 0; i < line_size; i++) {
-            if (line[i] != '\n') { 
-                is_nonempty = 1; 
-                break; 
-            }
-        }
+        for (size_t j = 0; j < line_size; j++)
+            if (line[j] != '\n') { is_nonempty = 1; break; }
 
         long long current_line_num = 0;
-        if (number && is_nonempty) {
-            current_line_num = start_number + total_nonempty - printed_nonempty;
-        }
 
-        if (print_line(line, line_size, number, current_line_num) < 0) {
+        if (number && is_nonempty) // -n
+            current_line_num = start_number + total_nonempty - printed_nonempty;
+
+        if (print_line(line, line_size, number && is_nonempty, current_line_num) < 0) {
             free(line);
             return -1;
         }
@@ -261,11 +261,10 @@ static int reverse_regular_file(int fd, int number, long long *global_line_numbe
     }
 
     *global_line_number += total_nonempty;
-
     free(line);
     return 0;
 }
-
+ 
 static int reverse_stream(int fd, int number, long long *global_line_number) {
     // file from stdin
     char *data = NULL;
@@ -342,7 +341,7 @@ static int reverse_stream(int fd, int number, long long *global_line_number) {
             current_line_num = *global_line_number + stream_nonempty - printed_nonempty; // from b4 + total nonempty - printed alr
         }
 
-        if (print_line(data + start, line_length, number, current_line_num) < 0) {
+        if (print_line(data + start, line_length, number && is_nonempty, current_line_num) < 0) {
             free(data);
             return -1;
         }
@@ -435,13 +434,13 @@ int process_file(const char *path, const PeekOptions *options, long long *global
 
                     long long line_num;
                     if (nonempty) {
-                        line_num = (*global_line_number)++;
+                        line_num = ++(*global_line_number);
                     }
                     else {
                         line_num = 0;
                     }
                     
-                    if (print_line(line, line_size, options->number, line_num) < 0) {
+                    if (print_line(line, line_size, options->number && nonempty, line_num) < 0) {
                         free(line); // failed 
                         if (!is_stdin) {
                             close(fd); // do not close stdin it belongs to shell 
@@ -464,13 +463,13 @@ int process_file(const char *path, const PeekOptions *options, long long *global
             }
             long long line_num;
             if (nonempty) {
-                line_num = (*global_line_number)++;
+                line_num = ++(*global_line_number);
             }
             else {
                 line_num = 0;
             }
 
-            if (print_line(line, line_size, options->number, line_num) < 0) {
+            if (print_line(line, line_size, options->number && nonempty, line_num) < 0) {
                 free(line); 
                 if (!is_stdin) {
                     close(fd); 
@@ -505,7 +504,7 @@ int execute_peek(int argc, char **argv) {
     }
 
     for (int i = first_file; i < argc; i++) {
-        process_file(argv[i], &options, &global_line_number); // if more than oe file go one by one 
+        process_file(argv[i], &options, &global_line_number); // if more than one file go one by one 
     }
 
     return 0;

@@ -205,8 +205,8 @@ static int reveal_directory(const char *path, int show_hidden, int recursive, co
     closedir(dir); // files stored close dir
 
     qsort(names, count, sizeof(char *), compare_names);
-     for (size_t i = 0; i < count; i++) {
 
+     for (size_t i = 0; i < count; i++) {
         char full_path[PATH_MAX];
 
         int written = snprintf(full_path, sizeof(full_path), "%s/%s", path, names[i]); // path from dir
@@ -226,77 +226,34 @@ static int reveal_directory(const char *path, int show_hidden, int recursive, co
             continue;
         } // next one
 
-        if (S_ISDIR(info.st_mode)) {
+        int is_dir = S_ISDIR(info.st_mode);
+
+        if (is_dir) {
             if (display_prefix == NULL) {
                 printf("%s/\n", names[i]);
-            }
-            else {
+            } else {
                 printf("%s/%s/\n", display_prefix, names[i]);
             }
-        }
-        else {
+        } else {
             if (display_prefix == NULL) {
                 printf("%s\n", names[i]);
-            }
-            else {
+            } else {
                 printf("%s/%s\n", display_prefix, names[i]);
             }
         }
-    }
+        if (recursive && is_dir && strcmp(names[i], ".") != 0 && strcmp(names[i], "..") != 0) {
+            char new_prefix[PATH_MAX];
+            int p_written;
 
-    if (!recursive) {
-        for (size_t i = 0; i < count; i++) {
-            free(names[i]);
-        }
-
-        free(names);
-
-        return 0;
-    }
-
-    for (size_t i = 0; i < count; i++) {
-        if (strcmp(names[i], ".") == 0 || strcmp(names[i], "..") == 0) {
-            continue; // dont recurse on them -> infinite loop
-        }
-
-        char full_path[PATH_MAX];
-
-         int written = snprintf(full_path, sizeof(full_path), "%s/%s", path, names[i]);
-
-        if (written < 0 ||
-            (size_t)written >= sizeof(full_path)) {
-            continue;
-        }
-
-        struct stat info;
-
-        if (stat(full_path, &info) == -1) {
-            continue;
-        }
-
-        if (!S_ISDIR(info.st_mode)) {
-            continue;
-        }
-
-        char new_prefix[PATH_MAX];
-
-        if (display_prefix == NULL) {
-            int written = snprintf(new_prefix, sizeof(new_prefix), "%s", names[i]);
-
-            if (written < 0 || (size_t)written >= sizeof(new_prefix)) {
-                continue;
+            if (display_prefix == NULL) {
+                p_written = snprintf(new_prefix, sizeof(new_prefix), "%s", names[i]);
+            } else {
+                p_written = snprintf(new_prefix, sizeof(new_prefix), "%s/%s", display_prefix, names[i]);
             }
-        }
-        else {
-            int written = snprintf(new_prefix, sizeof(new_prefix), "%s/%s", display_prefix, names[i]);
 
-            if (written < 0 || (size_t)written >= sizeof(new_prefix)) {
-                continue;
+            if (p_written >= 0 && (size_t)p_written < sizeof(new_prefix)) {
+                reveal_directory(full_path, show_hidden, recursive, new_prefix);
             }
-        }
-
-        if (reveal_directory(full_path, show_hidden, recursive, new_prefix) == -1) {
-            continue;
         }
     }
 

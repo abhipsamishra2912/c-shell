@@ -19,10 +19,9 @@ typedef struct RevealOptions {
     const char* path;
 } RevealOptions;
 
-static int compare_names(const void *a, const void *b)
-{
-    const char *name_a = *(const char * const *)a;
-    const char *name_b = *(const char * const *)b;
+static int compare_names(const void *a, const void *b) {
+    const char *name_a = *(const char* const*)a;
+    const char *name_b = *(const char* const*)b;
 
     return strcmp(name_a, name_b);
 }
@@ -33,16 +32,14 @@ static int parse_reveal_args(int argc, char **argv, RevealOptions *options) {
     options->path = NULL;
 
     for (int i = 0; i < argc; i++) {
-        const char *arg = argv[i];
+        const char *arg = argv[i]; // arg store curr argument
 
-        if (arg[0] == '-') {
+        if (arg[0] == '-') { // jst - for path
             if (strcmp(arg, "-") == 0) {
-
-                if (options->path != NULL) {
+                if (options->path != NULL) { // if a path was already provided 
                     return -1;
                 }
-
-                options->path = arg;
+                options->path = arg; // path is jst -
                 continue;
             }
 
@@ -53,7 +50,7 @@ static int parse_reveal_args(int argc, char **argv, RevealOptions *options) {
                 else if (arg[j] == 't') {
                     options->recursive = 1;
                 }
-                else {
+                else {              //flags 
                     return -1;
                 }
             }
@@ -62,17 +59,18 @@ static int parse_reveal_args(int argc, char **argv, RevealOptions *options) {
         }
 
         if (options->path != NULL) {
-            return -1;
+            return -1; // still give smthng jst name then invqalid
+            // jst name without - 
         }
 
-        options->path = arg;
+        options->path = arg; // nothing provided means dir itself
     }
 
     return 0;
 }
 
 static int resolve_path(const shellState *shell, const char *argument, char *result, size_t result_size) {
-    if (argument == NULL) {
+    if (argument == NULL) { // argument is options.path
         if (getcwd(result, result_size) == NULL) {
             return -1;
         }
@@ -80,12 +78,12 @@ static int resolve_path(const shellState *shell, const char *argument, char *res
     }
 
     if (strcmp(argument, "~") == 0) {
-        if (snprintf(result, result_size, "%s", shell->home) < 0) {
+        if (snprintf(result, result_size, "%s", shell->home) < 0) { // ls home
             return -1;
         }
 
         if (strlen(shell->home) >= result_size) {
-            return -1;
+            return -1; // error mostly not happening
         }
         return 0;
     }
@@ -103,14 +101,14 @@ static int resolve_path(const shellState *shell, const char *argument, char *res
             return -1;
         }
 
-        return 0;
+        return 0; //prev dir case ls
     }
 
     if (argument[0] == '/') {
         if (snprintf(result, result_size, "%s", argument) < 0) {
-            return -1;
+            return -1; 
         }
-
+        // abs path
         if (strlen(argument) >= result_size) {
             return -1;
         }
@@ -122,9 +120,9 @@ static int resolve_path(const shellState *shell, const char *argument, char *res
 
     if (getcwd(cwd, sizeof(cwd)) == NULL) {
         return -1;
-    }
+    } 
 
-    int written = snprintf(result, result_size, "%s/%s", cwd, argument);
+    int written = snprintf(result, result_size, "%s/%s", cwd, argument); // final path
 
     if (written < 0 || (size_t)written >= result_size) {
         return -1;
@@ -137,14 +135,14 @@ static int is_directory(const char *path){
     struct stat info;
 
     if (stat(path, &info) == -1) {
-        return 0;
+        return 0; // file info about path is put in info    
     }
 
     return S_ISDIR(info.st_mode);
 }
 
 static int reveal_directory(const char *path, int show_hidden, int recursive, const char *display_prefix) {
-    DIR *dir = opendir(path);
+    DIR *dir = opendir(path); // return stream to dir 
 
     if (dir == NULL) {
         return -1;
@@ -154,12 +152,12 @@ static int reveal_directory(const char *path, int show_hidden, int recursive, co
     size_t count = 0;
     size_t capacity = 0;
 
-    struct dirent *entry;
+    struct dirent *entry; // return type of readdir
 
     while ((entry = readdir(dir)) != NULL) {
-        const char *name = entry->d_name;
+        const char *name = entry->d_name; // dname has null terminated filename
         if (!show_hidden && name[0] == '.') {
-            continue;
+            continue; // hidden
         }
 
         if (count == capacity) {
@@ -172,13 +170,9 @@ static int reveal_directory(const char *path, int show_hidden, int recursive, co
                 new_capacity = capacity * 2;
             }
 
-            char **new_names = realloc(
-                names,
-                new_capacity * sizeof(char *)
-            );
+            char **new_names = realloc(names, new_capacity * sizeof(char *)); // names array sort of realloc as per req
 
             if (new_names == NULL) {
-
                 for (size_t i = 0; i < count; i++) {
                     free(names[i]);
                 }
@@ -187,15 +181,14 @@ static int reveal_directory(const char *path, int show_hidden, int recursive, co
                 closedir(dir);
 
                 return -1;
-            }
+            } //error handling 
 
             names = new_names;
-            capacity = new_capacity;
+            capacity = new_capacity; //reading done memory allocation done 
         }
 
-        names[count] = strdup(name);
+        names[count] = strdup(name); // strdup duplicate a string
         if (names[count] == NULL) {
-
             for (size_t i = 0; i < count; i++) {
                 free(names[i]);
             }
@@ -206,25 +199,19 @@ static int reveal_directory(const char *path, int show_hidden, int recursive, co
             return -1;
         }
 
-        count++;
+        count++; // count now has no of files
     }
 
-    closedir(dir);
+    closedir(dir); // files stored close dir
 
     qsort(names, count, sizeof(char *), compare_names);
      for (size_t i = 0; i < count; i++) {
 
         char full_path[PATH_MAX];
 
-        int written = snprintf(full_path,
-                               sizeof(full_path),
-                               "%s/%s",
-                               path,
-                               names[i]);
+        int written = snprintf(full_path, sizeof(full_path), "%s/%s", path, names[i]); // path from dir
 
-        if (written < 0 ||
-            (size_t)written >= sizeof(full_path)) {
-
+        if (written < 0 || (size_t)written >= sizeof(full_path)) {
             for (size_t j = 0; j < count; j++) {
                 free(names[j]);
             }
@@ -237,7 +224,7 @@ static int reveal_directory(const char *path, int show_hidden, int recursive, co
 
         if (stat(full_path, &info) == -1) {
             continue;
-        }
+        } // next one
 
         if (S_ISDIR(info.st_mode)) {
             printf("%s/\n", names[i]);
@@ -248,7 +235,6 @@ static int reveal_directory(const char *path, int show_hidden, int recursive, co
     }
 
     if (!recursive) {
-
         for (size_t i = 0; i < count; i++) {
             free(names[i]);
         }
@@ -259,9 +245,8 @@ static int reveal_directory(const char *path, int show_hidden, int recursive, co
     }
 
     for (size_t i = 0; i < count; i++) {
-        if (strcmp(names[i], ".") == 0 ||
-            strcmp(names[i], "..") == 0) {
-            continue;
+        if (strcmp(names[i], ".") == 0 || strcmp(names[i], "..") == 0) {
+            continue; // dont recurse on them -> infinite loop
         }
 
         char full_path[PATH_MAX];
@@ -284,7 +269,7 @@ static int reveal_directory(const char *path, int show_hidden, int recursive, co
         }
 
         if (reveal_directory(full_path, show_hidden, recursive, names[i]) == -1) {
-            continue;
+            continue; // recurse in another dir nested one
         }
     }
 
@@ -303,7 +288,7 @@ int reveal(shellState* shell, int argc, char** argv) {
     RevealOptions options;
 
     if (parse_reveal_args(argc, argv, &options) == -1) {
-        fprintf(stderr, "reveal: invalid syntax\n"); // rsolve flags
+        fprintf(stderr, "reveal: invalid syntax\n"); // resolve flags
         return -1;
     }
 

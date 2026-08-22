@@ -227,10 +227,20 @@ static int reveal_directory(const char *path, int show_hidden, int recursive, co
         } // next one
 
         if (S_ISDIR(info.st_mode)) {
-            printf("%s/\n", names[i]);
+            if (display_prefix == NULL) {
+                printf("%s/\n", names[i]);
+            }
+            else {
+                printf("%s/%s/\n", display_prefix, names[i]);
+            }
         }
         else {
-            printf("%s\n", names[i]);
+            if (display_prefix == NULL) {
+                printf("%s\n", names[i]);
+            }
+            else {
+                printf("%s/%s\n", display_prefix, names[i]);
+            }
         }
     }
 
@@ -268,8 +278,25 @@ static int reveal_directory(const char *path, int show_hidden, int recursive, co
             continue;
         }
 
-        if (reveal_directory(full_path, show_hidden, recursive, names[i]) == -1) {
-            continue; // recurse in another dir nested one
+        char new_prefix[PATH_MAX];
+
+        if (display_prefix == NULL) {
+            int written = snprintf(new_prefix, sizeof(new_prefix), "%s", names[i]);
+
+            if (written < 0 || (size_t)written >= sizeof(new_prefix)) {
+                continue;
+            }
+        }
+        else {
+            int written = snprintf(new_prefix, sizeof(new_prefix), "%s/%s", display_prefix, names[i]);
+
+            if (written < 0 || (size_t)written >= sizeof(new_prefix)) {
+                continue;
+            }
+        }
+
+        if (reveal_directory(full_path, show_hidden, recursive, new_prefix) == -1) {
+            continue;
         }
     }
 

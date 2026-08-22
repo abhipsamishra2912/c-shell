@@ -19,126 +19,108 @@ int main() {
     }
 
     char* line = NULL;
-    /*If *lineptr is set to NULL before the call, then getline() will allocate a buffer for storing the line.  
-    This buffer should be freed by the user program even if getline() failed.*/
+ 
     size_t capacity = 0;
 
     while (1) {
-
-    if (display_prompt(&shell) == -1) {
-        return -1;
-    }
-
-    ssize_t input = getline(&line, &capacity, stdin);
-
-    if (input == -1) {
-        break;
-    }
-
-    Token *tokens = NULL;
-
-    if (lexer(line, &tokens) == -1) {
-        fprintf(stderr, "cshell: invalid syntax\n");
-        continue;
-    }
-
-    if (tokens == NULL) {
-        continue;
-    }
-
-    if (parse(tokens) == -1) {
-        fprintf(stderr, "cshell: invalid syntax\n");
-        free_tokens(tokens);
-        continue;
-    }
-
-    /*
-     * Check for hop command.
-     */
-    if (tokens->type == TOKEN_WORD &&
-        tokens->value != NULL &&
-        strcmp(tokens->value, "hop") == 0) {
-
-        int argc = 0;
-        Token *current = tokens->next;
-
-        while (current != NULL) {
-
-            if (current->type != TOKEN_WORD) {
-                break;
-            }
-
-            argc++;
-            current = current->next;
+        if (display_prompt(&shell) == -1) {
+            return -1;
         }
 
-        char **argv = NULL;
+        ssize_t input = getline(&line, &capacity, stdin);
 
-        if (argc > 0) {
-
-            argv = malloc((size_t)argc * sizeof(*argv));
-
-            if (argv == NULL) {
-                fprintf(stderr, "cshell: memory allocation failed");
-                free_tokens(tokens);
-                continue;
-            }
-
-            current = tokens->next;
-
-            for (int i = 0; i < argc; i++) {
-                argv[i] = current->value;
-                current = current->next;
-            }
+        if (input == -1) {
+            break;
         }
 
-        hop(&shell, argc, argv);
+        Token *tokens = NULL;
 
-        free(argv);
-    }
-
-    /*
-     * Check for reveal command.
-     */
-    else if (tokens->type == TOKEN_WORD &&
-             tokens->value != NULL &&
-             strcmp(tokens->value, "reveal") == 0) {
-
-        int argc = 0;
-        Token *current = tokens;
-
-        while (current != NULL &&
-               current->type == TOKEN_WORD) {
-
-            argc++;
-            current = current->next;
+        if (lexer(line, &tokens) == -1) {
+            fprintf(stderr, "cshell: invalid syntax\n");
+            continue;
         }
 
-        if (argc > 0) {
+        if (tokens == NULL) {
+            continue;
+        }
 
-            char **argv = malloc((size_t)argc * sizeof(*argv));
+        if (parse(tokens) == -1) {
+            fprintf(stderr, "cshell: invalid syntax\n");
+            free_tokens(tokens);
+            continue;
+        }
 
-            if (argv == NULL) {
-                fprintf(stderr, "cshell: memory allocation failed");
-                free_tokens(tokens);
-                continue;
-            }
+        if (tokens->type == TOKEN_WORD && tokens->value != NULL && strcmp(tokens->value, "hop") == 0) {
+            int argc = 0;
+            Token *current = tokens->next;
 
-            current = tokens;
+            while (current != NULL) {
 
-            for (int i = 0; i < argc; i++) {
-                argv[i] = current->value;
+                if (current->type != TOKEN_WORD) {
+                    break;
+                }
+
+                argc++;
                 current = current->next;
             }
 
-            reveal(&shell, argc - 1, argv + 1);
+            char **argv = NULL;
+
+            if (argc > 0) {
+                argv = malloc((size_t)argc * sizeof(*argv));
+
+                if (argv == NULL) {
+                    fprintf(stderr, "cshell: memory allocation failed");
+                    free_tokens(tokens);
+                    continue;
+                }
+
+                current = tokens->next;
+
+                for (int i = 0; i < argc; i++) {
+                    argv[i] = current->value;
+                    current = current->next;
+                }
+            }
+
+            hop(&shell, argc, argv);
 
             free(argv);
         }
-    }
 
-    free_tokens(tokens);
-}
+        else if (tokens->type == TOKEN_WORD && tokens->value != NULL && strcmp(tokens->value, "reveal") == 0) {
+            int argc = 0;
+            Token *current = tokens;
+
+            while (current != NULL &&
+                current->type == TOKEN_WORD) {
+                argc++;
+                current = current->next; // flag parsing
+            }
+
+            if (argc > 0) {
+                char **argv = malloc((size_t)argc * sizeof(*argv)); // store flags 
+                if (argv == NULL) {
+                    fprintf(stderr, "cshell: memory allocation failed");
+                    free_tokens(tokens);
+                    continue;
+                }
+
+                current = tokens;
+
+                for (int i = 0; i < argc; i++) {
+                    argv[i] = current->value;
+                    current = current->next;
+                }
+
+                reveal(&shell, argc - 1, argv + 1);
+
+                free(argv);
+            }
+        }
+
+        free_tokens(tokens);
+    }
 
              
       

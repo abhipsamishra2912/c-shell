@@ -146,7 +146,10 @@ int main() {
                 }
 
                 execute_peek(argc - 1, argv + 1);
-                printf("\n");
+                // printf("\n");
+                if (!last_byte_newline) {
+                    printf("\n");
+                }
 
                 free(argv);
             }

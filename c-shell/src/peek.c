@@ -14,6 +14,8 @@ typedef struct PeekOptions {
     int reverse;
 } PeekOptions;
 
+int last_byte_newline = 1;
+
 static int parse_peek_args(int argc, char **argv, PeekOptions *options, int *first_file) {
     options->number = 0;
     options->reverse = 0;
@@ -54,6 +56,10 @@ static int write_all(const char *buffer, size_t count) {
         // if fails
         written += result;
     }
+    if (count > 0) {
+        last_byte_newline = (buffer[count - 1] == '\n');
+    }
+
     return 0;
 }
 

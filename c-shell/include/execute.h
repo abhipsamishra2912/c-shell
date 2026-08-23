@@ -1,5 +1,5 @@
 #ifndef EXECUTE_H
-#define EXCEUTE_H
+#define EXECUTE_H
 
 #include "token.h"
 

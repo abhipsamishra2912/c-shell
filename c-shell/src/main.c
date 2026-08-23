@@ -40,6 +40,7 @@ int main() {
 
         if (lexer(line, &tokens) == -1) {
             fprintf(stderr, "cshell: invalid syntax\n");
+            free_tokens(tokens);
             continue;
         }
 
@@ -94,8 +95,7 @@ int main() {
             int argc = 0;
             Token *current = tokens;
 
-            while (current != NULL &&
-                current->type == TOKEN_WORD) {
+            while (current != NULL && current->type == TOKEN_WORD) {
                 argc++;
                 current = current->next; // flag parsing
             }
@@ -120,6 +120,7 @@ int main() {
                 free(argv);
             }
         }
+
         else if (tokens->type == TOKEN_WORD && tokens->value != NULL && strcmp(tokens->value, "peek") == 0) {
             int argc = 0;
 
@@ -144,7 +145,6 @@ int main() {
                 for (int i = 0; i < argc; i++) {
                     argv[i] = current->value;
                     current = current->next;
-
                 }
 
                 execute_peek(argc - 1, argv + 1);

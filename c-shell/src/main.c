@@ -6,6 +6,7 @@
 #include "reveal.h"
 #include "peek.h"
 #include "locate.h"
+#include "execute.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -185,6 +186,9 @@ int main() {
 
                 free(argv);
             }
+        }
+        else {
+            execute_command(tokens);
         }
         
         free_tokens(tokens);

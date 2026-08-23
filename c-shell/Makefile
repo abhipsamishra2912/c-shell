@@ -20,7 +20,8 @@ SRC = src/main.c \
       src/hop.c \
       src/frecency.c \
       src/reveal.c \
-      src/peek.c
+      src/peek.c \
+      src/locate.c
 
 OBJ = $(SRC:.c=.o)
 

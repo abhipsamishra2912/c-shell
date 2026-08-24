@@ -109,14 +109,13 @@ static int hop_one(shellState* shell, const char* arg) {
         return 0;
     }
 
-    if (change_directory(shell, arg) == -1) {
+    if (change_directory(shell, arg) == -1) { // if normal changing fails
         char frecency_file[PATH_MAX];
         char resolved[PATH_MAX];
 
         if (get_frecency_file(frecency_file, sizeof(frecency_file)) == 0 &&
             find_frecency(frecency_file, arg, resolved, sizeof(resolved)) == 0) {
-
-            if (change_directory(shell, resolved) == 0) {
+            if (change_directory(shell, resolved) == 0) { // change to frecency fallback
                 return 0;
             }
         }

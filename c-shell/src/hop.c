@@ -102,7 +102,7 @@ static int hop_one(shellState* shell, const char* arg) {
             return -1;
         }
 
-        if(snprintf(shell->previous_dir, sizeof(shell->previous_dir), "%s", current_dir)) return -1;
+        if(snprintf(shell->previous_dir, sizeof(shell->previous_dir), "%s", current_dir) < 0) return -1;
 
         shell->has_previous_dir = 1;
 
@@ -110,6 +110,17 @@ static int hop_one(shellState* shell, const char* arg) {
     }
 
     if (change_directory(shell, arg) == -1) {
+        char frecency_file[PATH_MAX];
+        char resolved[PATH_MAX];
+
+        if (get_frecency_file(frecency_file, sizeof(frecency_file)) == 0 &&
+            find_frecency(frecency_file, arg, resolved, sizeof(resolved)) == 0) {
+
+            if (change_directory(shell, resolved) == 0) {
+                return 0;
+            }
+        }
+
         fprintf(stderr, "hop: no such directory\n");
         return -1;
     }

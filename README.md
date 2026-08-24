@@ -1,32 +1,14 @@
-main.c inside src: should initialize shell, loop forever
-in loop:
-    print prompt a1 (keep in prompt.c)
-    take user input -> after enter prompt again
-    input parsing #TO-DO
-
-for a3: 
-lexer: 
-    read input left to right, separate into tokens based on whitespace
-    name each token like type 
-    maximal munch
-    also take care of 
-        "" '' \ double backslash unquoted\c and quoted \c 
-        quoted special symbols
-        cshell: invalid syntax -> lexical error
-
-parser:
-    tokens that are valid:
-    LINE  ->  ε // empty line
-        |   WORD ARG // or word followed by arg
-    ARG   ->  ε // arg can be empty
-        |   WORD    ARG // or can have word followed by arg
-        |   OP_LT   TGT // all of these otgether can be an arg
-        |   OP_GT   TGT
-        |   OP_GTGT TGT
-        |   OP_PIPE CMD
-        |   OP_SEMI CMD
-        |   OP_AMP  BG
-    CMD   ->  WORD ARG // command is also word with arg
-    TGT   ->  WORD ARG
-    BG    ->  ε
-        |   WORD ARG
+## AI USE:
+* Used chatgpt to fix a bug in reveal printing format: https://chatgpt.com/share/6a8c955d-f3d4-83ee-9019-1c3d04759039
+* Used gemini to fix bug in lexer: https://share.gemini.google/1kqNSf9D4VSG
+* Used gemini to fix vscode error: https://share.gemini.google/ML3L8NtQkJtY
+* Used gemini to debug reveal.c: https://share.gemini.google/VpJyTCJ3ZtgY
+* Used gemini to debug peek.c: https://share.gemini.google/h18pn7PjGZWb
+* Used claude to understand the problem statement and use of resources cited: https://claude.ai/share/6c05434b-0260-49f2-8dc1-ac28b837f137
+* Used claude to debug reveal again: https://claude.ai/share/62a9ca04-321e-416c-8f12-a5bd98c3cb57
+* Claude screenshots to debug gcc version and final review of mid submission code debugging hop.c:
+![alt text](image.png)
+![alt text](image-1.png)
+![alt text](image-2.png)
+* and lots of google search
+* wrote a lot of code myself :)

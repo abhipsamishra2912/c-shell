@@ -13,6 +13,7 @@
 #include <string.h>
 #include <limits.h>
 #include <stddef.h>
+#include <stddef.h>
 
 int main() {
     shellState shell;
@@ -188,7 +189,7 @@ int main() {
             }
         }
         else {
-            execute_command(tokens);
+            execute_command(tokens); // have everything given in input as linked list
         }
         
         free_tokens(tokens);

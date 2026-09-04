@@ -7,6 +7,7 @@
 #include "peek.h"
 #include "locate.h"
 #include "execute.h"
+#include "sequence.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,6 +15,8 @@
 #include <limits.h>
 #include <stddef.h>
 #include <stddef.h>
+#include <unistd.h>
+#include <sys/types.h>
 
 int main() {
     shellState shell;
@@ -189,7 +192,7 @@ int main() {
             }
         }
         else {
-            execute_command(tokens); // have everything given in input as linked list
+            execute_sequence(tokens); // have everything given in input as linked list
         }
         
         free_tokens(tokens);

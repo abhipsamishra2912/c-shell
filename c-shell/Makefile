@@ -22,7 +22,8 @@ SRC = src/main.c \
       src/reveal.c \
       src/peek.c \
       src/locate.c \
-      src/execute.c
+      src/execute.c \
+      src/sequence.c
 
 OBJ = $(SRC:.c=.o)
 

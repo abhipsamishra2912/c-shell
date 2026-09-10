@@ -1,4 +1,5 @@
 #include "execute.h"
+#include "jobs.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,7 +11,7 @@
 #include <fcntl.h>
 #include <errno.h>
 
-static int copy_file(int source_fd, int destination_fd) {
+int copy_file(int source_fd, int destination_fd) {
     char buffer[4096];  // read 4096 bytes in one go
     ssize_t bytes_read;
 
@@ -33,7 +34,7 @@ static int copy_file(int source_fd, int destination_fd) {
     return 0;
 }
 
-static int prepare_input(Token *tokens, int *temp_fd) {
+int prepare_input(Token *tokens, int *temp_fd) {
     char template[] = "/tmp/cshell-input-XXXXXX";
 
     int fd = mkstemp(template); //create unique temporary file by filling XXXXXX
@@ -92,7 +93,7 @@ static int prepare_input(Token *tokens, int *temp_fd) {
     return 0;
 }
 
-static int prepare_output(Token *tokens, int **output_fds, int *output_count) {
+int prepare_output(Token *tokens, int **output_fds, int *output_count) {
     int count = 0;
 
     Token *current = tokens;
@@ -249,7 +250,7 @@ static int search_path(const char *command, char *result, size_t size) {// same 
     return -1;
 }
 
-static int find_command(const char *command, char *result, size_t size) {
+int find_command(const char *command, char *result, size_t size) {
     if (command[0] == '%') { // dont search cwd go to PATH
         const char *name = command + 1; // next ptr goes to command name
         if (*name == '\0') { // done
@@ -288,7 +289,7 @@ static int count_command_words(Token *start) {
     return count;
 }
 
-static Token* find_stage_end(Token *start) {
+Token* find_stage_end(Token *start) {
     Token *current = start;
 
     while (current != NULL) {
@@ -301,7 +302,7 @@ static Token* find_stage_end(Token *start) {
     return current;
 }
 
-static char **build_argv(Token *start, int *argc) {
+char **build_argv(Token *start, int *argc) {
     *argc = count_command_words(start);
 
     if (*argc == 0) {
@@ -570,6 +571,18 @@ int execute_command(Token *tokens) {
         return -1;
     }
     
+    Token *amp_check = tokens;
+
+    while (amp_check != NULL) {
+        if (amp_check->type == TOKEN_AMP) {
+            return execute_group(tokens);
+        }
+        if (amp_check->type == TOKEN_SEMI) {
+            break;
+        }
+        amp_check = amp_check->next;
+    }
+
     Token *check = tokens;
 
     while (check != NULL) {

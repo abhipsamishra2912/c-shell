@@ -8,6 +8,7 @@
 #include "locate.h"
 #include "execute.h"
 #include "sequence.h"
+#include "jobs.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,12 +19,25 @@
 #include <unistd.h>
 #include <sys/types.h>
 
+static shellState *g_shell_for_jobs = NULL;
+
+static void reprompt_wrapper(void) {
+    if (g_shell_for_jobs != NULL) {
+        display_prompt(g_shell_for_jobs);
+    }
+}
+
 int main() {
     shellState shell;
 
     if(prompt_init(&shell) == -1) {
         return -1;
     }
+
+    jobs_init();
+    jobs_set_reprompt_callback(reprompt_wrapper);
+
+     g_shell_for_jobs = &shell;
 
     char* line = NULL;
  
@@ -57,6 +71,8 @@ int main() {
             free_tokens(tokens);
             continue;
         }
+
+        jobs_set_foreground_busy(1);
 
         if (tokens->type == TOKEN_WORD && tokens->value != NULL && strcmp(tokens->value, "hop") == 0) {
             int argc = 0;
@@ -194,6 +210,9 @@ int main() {
         else {
             execute_sequence(tokens); // have everything given in input as linked list
         }
+
+        jobs_set_foreground_busy(0);
+        jobs_flush_pending();
         
         free_tokens(tokens);
     }

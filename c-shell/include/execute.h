@@ -5,6 +5,10 @@
 
 #include "token.h"
 
+#define EXEC_SUCCESS 0
+#define EXEC_COMMAND_NOT_FOUND -1
+#define EXEC_PROGRAM_FAILED 1
+
 int execute_command(Token *tokens);
 
 int copy_file(int source_fd, int destination_fd);

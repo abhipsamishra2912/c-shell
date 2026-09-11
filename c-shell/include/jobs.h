@@ -16,4 +16,6 @@ void jobs_set_reprompt_callback(void (*callback)(void));
 void jobs_set_foreground_busy(int busy);
 void jobs_flush_pending(void);
 
+void jobs_print_activities(void);
+
 #endif

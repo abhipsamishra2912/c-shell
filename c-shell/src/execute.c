@@ -11,6 +11,7 @@
 #include <fcntl.h>
 #include <errno.h>
 
+
 int copy_file(int source_fd, int destination_fd) {
     char buffer[4096];  // read 4096 bytes in one go
     ssize_t bytes_read;
@@ -428,6 +429,19 @@ static int execute_pipeline(Token *tokens) {
         }
 
         if (pid == 0) { //child
+            if (stage == 0) {
+                setpgid(0, 0);
+            } else {
+                setpgid(0, pids[0]);
+            }
+
+            signal(SIGINT, SIG_DFL);
+            signal(SIGTSTP, SIG_DFL);
+            signal(SIGTTOU, SIG_DFL);
+
+            pid_t pgid = (stage == 0) ? getpid() : pids[0];
+            tcsetpgrp(STDIN_FILENO, pgid);
+
             if (stage > 0) { // if this is not first command => stdin comes from last commands stdout or last pipes read
                 if (dup2(pipes[stage - 1][0], STDIN_FILENO) == -1) {
                     // last stages 0 has its read end
@@ -542,6 +556,12 @@ static int execute_pipeline(Token *tokens) {
 
         pids[stage] = pid;
 
+        if (stage == 0) {
+            setpgid(pid, pid);
+        } else {
+            setpgid(pid, pids[0]);
+        }
+
         free(argv);
 
         if (stage_end != NULL && stage_end->type == TOKEN_PIPE) {
@@ -554,11 +574,16 @@ static int execute_pipeline(Token *tokens) {
         close(pipes[i][1]);
     }
 
+    tcsetpgrp(STDIN_FILENO, pids[0]);
+
     for (int i = 0; i < stage_count; i++) {
-        if (waitpid(pids[i], NULL, 0) == -1) {
+        int status;
+        if (waitpid(pids[i], &status, WUNTRACED) == -1) {
             perror("cshell: waitpid"); // wait for every child
         }
     }
+
+    tcsetpgrp(STDIN_FILENO, getpgrp());
 
     free(pids);
     free(pipes);
@@ -575,7 +600,7 @@ int execute_command(Token *tokens) {
 
     while (amp_check != NULL) {
         if (amp_check->type == TOKEN_AMP) {
-            return execute_group(tokens);
+            return execute_group(tokens); // in jobs for d2
         }
         if (amp_check->type == TOKEN_SEMI) {
             break;
@@ -753,6 +778,14 @@ int execute_command(Token *tokens) {
     }
 
     if (pid == 0) { // if it is child process
+        setpgid(0, 0); // first child gets its own pid for e1
+        
+        signal(SIGINT, SIG_DFL);
+        signal(SIGTSTP, SIG_DFL);
+        signal(SIGTTOU, SIG_DFL);
+
+        tcsetpgrp(STDIN_FILENO, getpid());
+
         if (input_fd != -1) {
             if (dup2(input_fd, STDIN_FILENO) == -1) { // allocates a new file descriptor that refers to same open file descriptor
                 // input is old stdin is new
@@ -791,15 +824,18 @@ int execute_command(Token *tokens) {
         exit(EXIT_FAILURE);
     }
 
+    setpgid(pid, pid); // second child gets first pid for e1
     // back to parent
+
+    tcsetpgrp(STDIN_FILENO, pid);
 
     if (input_fd != -1) {
         close(input_fd);
     }
 
     int status;
-//parent waiting for child
-    if (waitpid(pid, &status, 0) == -1) {
+    //parent waiting for child
+    if (waitpid(pid, &status, WUNTRACED) == -1) {
         perror("cshell: waitpid");
 
         if (output_temp_fd != -1) {
@@ -815,6 +851,8 @@ int execute_command(Token *tokens) {
 
         return -1;
     }
+
+    tcsetpgrp(STDIN_FILENO, getpgrp());
 
     if (output_temp_fd != -1) {
         for (int i = 0; i < output_count; i++) {

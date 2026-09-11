@@ -440,8 +440,10 @@ static int launch_background_single(Token *seg_start) {
         sigemptyset(&empty); //make it contain no signals
         sigprocmask(SIG_SETMASK, &empty, NULL); // replace the child's current blocked signal mask with the empty set
 
-        signal(SIGTTIN, SIG_IGN);
-        signal(SIGTTOU, SIG_IGN);
+        signal(SIGINT, SIG_DFL);
+        signal(SIGTSTP, SIG_DFL);
+        signal(SIGTTIN, SIG_DFL); // Allows process to be Stopped
+        signal(SIGTTOU, SIG_DFL);
         // SIGTTIN Normally sent to a background process group that tries to read from the terminal
 
         //SIGTTOU Normally sent to a background process group that tries to perform certain terminal operations
@@ -656,8 +658,10 @@ static int launch_background_pipeline(Token *tokens) { // both pipeline and &
             sigprocmask(SIG_SETMASK, &empty, NULL);
             // The child inherited the shell's blocked SIGCHLD mask restores the empty signal mask.
 
-            signal(SIGTTIN, SIG_IGN); // ignore terminal signals
-            signal(SIGTTOU, SIG_IGN);
+            signal(SIGINT, SIG_DFL);
+            signal(SIGTSTP, SIG_DFL);
+            signal(SIGTTIN, SIG_DFL); //allows process to be Stopped
+            signal(SIGTTOU, SIG_DFL);
 
             if (stage == 0) {
                 setpgid(0, 0);

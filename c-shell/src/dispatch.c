@@ -11,8 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static int build_builtin_argv(Token *tokens, char ***argv_out)
-{
+static int build_builtin_argv(Token *tokens, char ***argv_out) {
     int argc = 0;
     Token *current = tokens;
 
@@ -62,7 +61,7 @@ int execute_shell_command(shellState *shell, Token *tokens) {
         int result = hop(shell, argc, argv);
 
         free(argv);
-        return result;
+        return (result == -1) ? 1 : 0;
     }
 
     // reveal
@@ -77,7 +76,7 @@ int execute_shell_command(shellState *shell, Token *tokens) {
         int result = reveal(shell, argc, argv);
 
         free(argv);
-        return result;
+        return (result == -1) ? 1 : 0;
     }
 
     // peek
@@ -96,7 +95,7 @@ int execute_shell_command(shellState *shell, Token *tokens) {
         }
 
         free(argv);
-        return result;
+        return (result == -1) ? 1 : 0;
     }
 
     //locate
@@ -111,7 +110,7 @@ int execute_shell_command(shellState *shell, Token *tokens) {
         int result = execute_locate(argc, argv);
 
         free(argv);
-        return result;
+        return (result == -1) ? 1 : 0;
     }
 
     // activities

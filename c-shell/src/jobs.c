@@ -19,32 +19,20 @@
 
 extern shellState *g_shell_for_jobs;
 
-typedef struct Job {
-    int job_number;
-    pid_t *pids;
-    char **process_names; // one per pid
-    char *proc_state; 
-    int num_pids;
-    int alive_count;
-    pid_t leader_pid;     // also the pgid
-
-    int leader_recorded;   /* NEW */
-    int leader_exited_ok;
-
-    // only used for non-pipeline background jobs
-    int output_temp_fd;
-    int *output_fds;
-    int output_count;
-
-    struct Job *next;
-} Job;
-
-
 static Job *job_head = NULL; //pointer to first job
 static Job *job_tail = NULL; // last job
 static int next_job_number = 1; // job number global throughout one execution of shell
 
 #define MAX_PENDING 64
+
+Job* jobs_get_job_by_id(int job_number) {
+    Job* job = job_head;
+    while (job != NULL) {
+        if (job->job_number == job_number) return job;
+        job = job->next;
+    }
+    return NULL;
+}
 
 static void (*reprompt_cb)(void) = NULL; // pointer to a function that prints the shell prompt
 static volatile sig_atomic_t foreground_busy = 0; // 1 if job in fg else 0
@@ -334,6 +322,10 @@ static int segment_has_pipe(Token *seg_start, Token *seg_boundary) {
     }
 
     return 0;
+}
+
+void jobs_remove_job_public(Job* target) {
+    job_remove(target);
 }
 
 static int launch_background_single(Token *seg_start) {

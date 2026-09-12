@@ -24,4 +24,27 @@ int jobs_has_stopped();
 void jobs_kill_all_sighup();
 void jobs_register_stopped(pid_t *pids, char** process_names, int num_pids, int out_tmp, int *out_fds, int out_count);
 
+typedef struct Job {
+    int job_number;
+    pid_t *pids;
+    char **process_names; // one per pid
+    char *proc_state; 
+    int num_pids;
+    int alive_count;
+    pid_t leader_pid;     // also the pgid
+
+    int leader_recorded;   /* NEW */
+    int leader_exited_ok;
+
+    // only used for non-pipeline background jobs
+    int output_temp_fd;
+    int *output_fds;
+    int output_count;
+
+    struct Job *next;
+} Job;
+
+Job* jobs_get_job_by_id(int job_number);
+void jobs_remove_job_public(Job* target);
+
 #endif

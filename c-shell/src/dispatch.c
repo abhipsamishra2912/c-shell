@@ -6,6 +6,7 @@
 #include "execute.h"
 #include "sequence.h"
 #include "jobs.h"
+#include "resume.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -120,6 +121,21 @@ int execute_shell_command(shellState *shell, Token *tokens) {
         jobs_print_activities();
         return 0;
     }
+
+    // resume
+    if (strcmp(tokens->value, "resume") == 0) {
+        char **argv = NULL;
+        int argc = build_builtin_argv(tokens->next, &argv);
+
+        if (argc < 0) {
+            return -1;
+        }
+
+        int result = execute_resume(argc, argv);
+        free(argv);
+        return (result == -1) ? 1 : 0;
+    }
+
     // otherwise
     return execute_command(tokens);
 }

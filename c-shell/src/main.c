@@ -10,6 +10,7 @@
 #include "sequence.h"
 #include "jobs.h"
 #include "dispatch.h"
+#include "terminal.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,6 +31,10 @@ static void reprompt_wrapper() {
     }
 }
 
+static void dummy_handler(int sig) {
+    (void)sig; // interrupt blocking system calls  for e2
+}
+
 int main() {
     shellState shell;
 
@@ -46,9 +51,11 @@ int main() {
  
     size_t capacity = 0;
 
-    signal(SIGINT, SIG_IGN);
-    signal(SIGTSTP, SIG_IGN);
-    signal(SIGTTOU, SIG_IGN); // Crucial for tcsetpgrp
+    signal(SIGINT, dummy_handler);
+    signal(SIGTSTP, dummy_handler);
+    signal(SIGTTOU, SIG_IGN); // ignore necessary to use tcsetpgrp
+
+    terminal_init_shell();
 
     while (1) {
         if (display_prompt(&shell) == -1) {
@@ -59,6 +66,7 @@ int main() {
 
         if (input == -1) {
             if (errno == EINTR) {
+                printf("\n");
                 clearerr(stdin); 
                 continue;        
             }

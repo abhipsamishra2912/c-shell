@@ -844,3 +844,43 @@ int execute_group(Token *tokens) {
 }
 
 // SIGCHLD is a signal sent to parent  when one of its children is finished/stopped
+
+int jobs_has_stopped(void) {
+    Job *job = job_head;
+    while (job != NULL) {
+        for (int i = 0; i < job->num_pids; i++) {
+            if (job->pids[i] > 0 && job->proc_state[i] == 'S') {
+                return 1;
+            }
+        }
+        job = job->next;
+    }
+    return 0;
+}
+
+void jobs_kill_all_sighup(void) {
+    Job *job = job_head;
+    while (job != NULL) {
+        if (job->leader_pid > 0) {
+            kill(-job->leader_pid, SIGHUP); 
+        }
+        job = job->next;
+    }
+}
+
+void jobs_register_stopped(pid_t *pids, char **process_names, int num_pids, int out_tmp, int *out_fds, int out_count) {
+    Job *job = job_register(pids, process_names, num_pids, out_tmp, out_fds, out_count);
+    if (job != NULL) {
+        for (int i = 0; i < num_pids; i++) {
+            job->proc_state[i] = 'S'; // stopped
+        }
+        
+        printf("[%d] + Stopped    ", job->job_number);
+        for (int i = 0; i < num_pids; i++) {
+            printf("%s", process_names[i] ? process_names[i] : "?");
+            if (i < num_pids - 1) printf(" | ");
+        }
+        printf("\n");
+        fflush(stdout);
+    }
+}

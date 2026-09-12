@@ -25,7 +25,8 @@ SRC = src/main.c \
       src/execute.c \
       src/sequence.c \
       src/jobs.c \
-      src/dispatch.c
+      src/dispatch.c \
+      src/terminal.c
 
 OBJ = $(SRC:.c=.o)
 

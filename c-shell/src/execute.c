@@ -1,5 +1,6 @@
 #include "execute.h"
 #include "jobs.h"
+#include "terminal.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -384,6 +385,16 @@ static int execute_pipeline(Token *tokens) {
         return -1;
     }
 
+    char **proc_names = malloc((size_t)stage_count * sizeof(char *));
+    if (proc_names == NULL) {
+        for (int i = 0; i < pipe_count; i++) {
+            close(pipes[i][0]);
+            close(pipes[i][1]);
+        }
+        free(pipes);
+        return -1;
+    }
+
     Token *stage_start = tokens;
 
     for (int stage = 0; stage < stage_count; stage++) {
@@ -406,6 +417,8 @@ static int execute_pipeline(Token *tokens) {
         }
 
         char executable[PATH_MAX];
+
+        proc_names[stage] = strdup(argv[0]);
 
         int command_found = find_command(argv[0], executable,sizeof(executable));
         // put absolute path of command in executable
@@ -437,10 +450,11 @@ static int execute_pipeline(Token *tokens) {
 
             signal(SIGINT, SIG_DFL);
             signal(SIGTSTP, SIG_DFL);
-            signal(SIGTTOU, SIG_DFL);
+            signal(SIGTTIN, SIG_DFL);
+            signal(SIGTTOU, SIG_IGN);
 
             pid_t pgid = (stage == 0) ? getpid() : pids[0];
-            tcsetpgrp(STDIN_FILENO, pgid);
+            terminal_give_to_job(pgid);
 
             if (stage > 0) { // if this is not first command => stdin comes from last commands stdout or last pipes read
                 if (dup2(pipes[stage - 1][0], STDIN_FILENO) == -1) {
@@ -574,16 +588,28 @@ static int execute_pipeline(Token *tokens) {
         close(pipes[i][1]);
     }
 
-    tcsetpgrp(STDIN_FILENO, pids[0]);
+    terminal_give_to_job(pids[0]);
 
+    int is_stopped = 0;
     for (int i = 0; i < stage_count; i++) {
         int status;
         if (waitpid(pids[i], &status, WUNTRACED) == -1) {
-            perror("cshell: waitpid"); // wait for every child
+            perror("cshell: waitpid"); 
+        }
+        if (WIFSTOPPED(status)) {
+            is_stopped = 1;
         }
     }
 
-    tcsetpgrp(STDIN_FILENO, getpgrp());
+    terminal_claim_for_shell();
+
+    if (is_stopped) {
+        jobs_register_stopped(pids, proc_names, stage_count, -1, NULL, 0);
+    } else {
+        free(pids);
+        for(int i = 0; i < stage_count; i++) free(proc_names[i]);
+        free(proc_names);
+    }
 
     free(pids);
     free(pipes);
@@ -782,9 +808,10 @@ int execute_command(Token *tokens) {
         
         signal(SIGINT, SIG_DFL);
         signal(SIGTSTP, SIG_DFL);
-        signal(SIGTTOU, SIG_DFL);
+        signal(SIGTTOU, SIG_IGN);
+        signal(SIGTTIN, SIG_DFL);
 
-        tcsetpgrp(STDIN_FILENO, getpid());
+        terminal_give_to_job(getpid());
 
         if (input_fd != -1) {
             if (dup2(input_fd, STDIN_FILENO) == -1) { // allocates a new file descriptor that refers to same open file descriptor
@@ -827,7 +854,7 @@ int execute_command(Token *tokens) {
     setpgid(pid, pid); // second child gets first pid for e1
     // back to parent
 
-    tcsetpgrp(STDIN_FILENO, pid);
+    terminal_give_to_job(pid);
 
     if (input_fd != -1) {
         close(input_fd);
@@ -852,7 +879,21 @@ int execute_command(Token *tokens) {
         return -1;
     }
 
-    tcsetpgrp(STDIN_FILENO, getpgrp());
+    terminal_claim_for_shell();
+
+    if (WIFSTOPPED(status)) {
+        pid_t *saved_pids = malloc(sizeof(pid_t));
+        char **saved_names = malloc(sizeof(char*));
+        saved_pids[0] = pid;
+        saved_names[0] = strdup(argv[0]);
+
+        jobs_register_stopped(saved_pids, saved_names, 1, output_temp_fd, output_fds, output_count);
+        
+        //prevent parent from closing these FDs, the job tracker owns them now
+        output_temp_fd = -1;
+        output_count = 0;
+        output_fds = NULL;
+    }
 
     if (output_temp_fd != -1) {
         for (int i = 0; i < output_count; i++) {

@@ -7,6 +7,7 @@
 #include "sequence.h"
 #include "jobs.h"
 #include "resume.h"
+#include "ping.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -132,6 +133,18 @@ int execute_shell_command(shellState *shell, Token *tokens) {
         }
 
         int result = execute_resume(argc, argv);
+        free(argv);
+        return (result == -1) ? 1 : 0;
+    }
+
+    // ping for e4
+    if (strcmp(tokens->value, "ping") == 0) {
+        char **argv = NULL;
+        int argc = build_builtin_argv(tokens->next, &argv);
+
+        if (argc < 0) return -1;
+        
+        int result = execute_ping(argc, argv);
         free(argv);
         return (result == -1) ? 1 : 0;
     }

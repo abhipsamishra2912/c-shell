@@ -876,3 +876,14 @@ void jobs_register_stopped(pid_t *pids, char **process_names, int num_pids, int 
         fflush(stdout);
     }
 }
+
+int jobs_is_pid_tracked(pid_t pid) {
+    Job *job = job_head;
+    while (job != NULL) {
+        for (int i = 0; i < job->num_pids; i++) {
+            if (job->pids[i] == pid) return 1;
+        }
+        job = job->next;
+    }
+    return 0;
+}

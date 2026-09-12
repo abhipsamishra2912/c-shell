@@ -47,4 +47,6 @@ typedef struct Job {
 Job* jobs_get_job_by_id(int job_number);
 void jobs_remove_job_public(Job* target);
 
+int jobs_is_pid_tracked(pid_t pid);
+
 #endif

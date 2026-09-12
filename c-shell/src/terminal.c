@@ -3,13 +3,14 @@
 #include <signal.h>
 #include <unistd.h>
 
-static void dummy_handler(int sig) {
+static void prompt_signal_handler(int sig) {
     (void)sig;
+    write(STDOUT_FILENO, "\n", 1); // when ctrl c or z
 }
 
 void terminal_init_shell() {
-    signal(SIGINT, dummy_handler); // ctrl c
-    signal(SIGTSTP, dummy_handler); // ctrl z
+    signal(SIGINT, prompt_signal_handler); // ctrl c
+    signal(SIGTSTP, prompt_signal_handler); // ctrl z
     signal(SIGTTOU, SIG_IGN);  // when background job wants to write to terminal
 }
 

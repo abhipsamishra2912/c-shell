@@ -31,9 +31,7 @@ static void reprompt_wrapper() {
     }
 }
 
-static void dummy_handler(int sig) {
-    (void)sig; // interrupt blocking system calls  for e2
-}
+#include <unistd.h> // For write() and STDOUT_FILENO
 
 int main() {
     shellState shell;
@@ -51,11 +49,9 @@ int main() {
  
     size_t capacity = 0;
 
-    signal(SIGINT, dummy_handler);
-    signal(SIGTSTP, dummy_handler);
-    signal(SIGTTOU, SIG_IGN); // ignore necessary to use tcsetpgrp
-
     terminal_init_shell();
+
+    int consecutive_eof = 0;
 
     while (1) {
         if (display_prompt(&shell) == -1) {
@@ -66,10 +62,18 @@ int main() {
 
         if (input == -1) {
             if (errno == EINTR) {
-                printf("\n");
                 clearerr(stdin); 
                 continue;        
             }
+            if (jobs_has_stopped() && consecutive_eof == 0) {
+                printf("\ncshell: there are stopped jobs\n");
+                consecutive_eof = 1;
+                clearerr(stdin); 
+                continue;
+            }
+            
+            jobs_kill_all_sighup(); // Kill all jobs before exiting
+            printf("\n"); // Clean exit formatting
             break;
         }
 

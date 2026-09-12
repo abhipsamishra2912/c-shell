@@ -12,6 +12,19 @@
 #include <fcntl.h>
 #include <errno.h>
 
+static char* join_argv(char **argv, int argc) {
+    size_t len = 0;
+    for (int i = 0; i < argc; i++) {
+        len += strlen(argv[i]) + 1; 
+    }
+    char *res = malloc(len);
+    res[0] = '\0';
+    for (int i = 0; i < argc; i++) {
+        strcat(res, argv[i]);
+        if (i < argc - 1) strcat(res, " ");
+    }
+    return res;
+}
 
 int copy_file(int source_fd, int destination_fd) {
     char buffer[4096];  // read 4096 bytes in one go
@@ -418,7 +431,7 @@ static int execute_pipeline(Token *tokens) {
 
         char executable[PATH_MAX];
 
-        proc_names[stage] = strdup(argv[0]);
+        proc_names[stage] = join_argv(argv, argc);
 
         int command_found = find_command(argv[0], executable,sizeof(executable));
         // put absolute path of command in executable
@@ -885,7 +898,7 @@ int execute_command(Token *tokens) {
         pid_t *saved_pids = malloc(sizeof(pid_t));
         char **saved_names = malloc(sizeof(char*));
         saved_pids[0] = pid;
-        saved_names[0] = strdup(argv[0]);
+        saved_names[0] = join_argv(argv, argc);
 
         jobs_register_stopped(saved_pids, saved_names, 1, output_temp_fd, output_fds, output_count);
         

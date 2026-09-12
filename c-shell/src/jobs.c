@@ -673,7 +673,7 @@ static int launch_background_pipeline(Token *tokens) { // both pipeline and &
             if (stage > 0) {
                 if (dup2(pipes[stage - 1][0], STDIN_FILENO) == -1) {
                     perror("cshell: dup2");
-                    _exit(EXIT_FAILURE);
+                    _exit(1);
                 }
             }
             // no prev pipe no stdin connection
@@ -681,7 +681,7 @@ static int launch_background_pipeline(Token *tokens) { // both pipeline and &
             if (stage < pipe_count) {
                 if (dup2(pipes[stage][1], STDOUT_FILENO) == -1) {
                     perror("cshell: dup2");
-                    _exit(EXIT_FAILURE);
+                    _exit(1);
                 }
             }
 
@@ -732,14 +732,14 @@ static int launch_background_pipeline(Token *tokens) { // both pipeline and &
                     if (fd == -1) {
                         fprintf(stderr, "cshell: unable to create file for writing\n");
                         free(argv);
-                        _exit(EXIT_FAILURE);
+                        _exit(1);
                     }
 
                     if (dup2(fd, STDOUT_FILENO) == -1) {
                         perror("cshell: dup2");
                         close(fd);
                         free(argv);
-                        _exit(EXIT_FAILURE);
+                        _exit(1);
                     }
                     close(fd);
                     break;

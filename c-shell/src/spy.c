@@ -62,19 +62,18 @@ int execute_spy(int argc, char **argv) {
         return -1;
     }
 
-    // NOW it is safe to print the header
-    printf("PID   FD     TYPE   PATH\n");
+    printf("%-5s %-6s %-6s %s\n", "PID", "FD", "TYPE", "PATH");
 
-    // 1. cwd
+    // cwd
     char link_path[PATH_MAX];
     snprintf(link_path, sizeof(link_path), "/proc/%d/cwd", pid);
     print_proc_link(pid, "cwd", link_path);
 
-    // 2. txt
+    // txt
     snprintf(link_path, sizeof(link_path), "/proc/%d/exe", pid);
     print_proc_link(pid, "txt", link_path);
 
-    // 3. mem
+    //mem
     char maps_path[PATH_MAX];
     snprintf(maps_path, sizeof(maps_path), "/proc/%d/maps", pid);
     FILE *maps = fopen(maps_path, "r");
@@ -101,7 +100,7 @@ int execute_spy(int argc, char **argv) {
         fclose(maps);
     }
 
-    // 4. Numeric FDs
+    //Numeric FDs
     char full_fd_path[PATH_MAX + 256];
     struct dirent *ent;
     while ((ent = readdir(dir)) != NULL) {

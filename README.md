@@ -11,4 +11,7 @@
 ![alt text](image-1.png)
 ![alt text](image-2.png)
 * and lots of google search
-* wrote a lot of code myself :)
+
+Google AI Mode Search:
+wnohang: https://share.google/aimode/KALONmoA4iajgTxMM
+realpath: https://share.google/aimode/1TlNDUYkLhVdNJTgA

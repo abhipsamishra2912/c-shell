@@ -37,6 +37,7 @@ Job* jobs_get_job_by_id(int job_number) {
 static void (*reprompt_cb)(void) = NULL; // pointer to a function that prints the shell prompt
 static volatile sig_atomic_t foreground_busy = 0; // 1 if job in fg else 0
 // data type: guaranteed to be read/written unexpectedly so the signal handler can safely access it
+static volatile sig_atomic_t pending_reap = 0;
 static char pending_messages[MAX_PENDING][256];
 static int pending_count = 0;
 
@@ -65,27 +66,23 @@ static void restore_mask(sigset_t *old) {
 }
 // puts the previous signal mask back, so SIGCHLD can be delivered normally again.
 
-static Job *job_register(pid_t *pids, char **process_names, int num_pids, int output_temp_fd, int *output_fds, int output_count) {
+static Job *job_register(pid_t *pids, char **process_names, char **full_commands, int num_pids, int output_temp_fd, int *output_fds, int output_count) {
     Job *job = malloc(sizeof(Job));
-
-    if (job == NULL) {
-        return NULL;
-    }
+    if (job == NULL) return NULL;
 
     job->pids = pids;
     job->process_names = process_names;
+    job->full_commands = full_commands; 
     job->proc_state = malloc((size_t)num_pids * sizeof(char));
+
     if (job->proc_state == NULL) {
         free(job);
         return NULL;
     }
-    for (int i = 0; i < num_pids; i++) {
-        job->proc_state[i] = 'R';
-    } // ready
+    for (int i = 0; i < num_pids; i++) job->proc_state[i] = 'R';
 
     job->leader_recorded = 0;
     job->leader_exited_ok = 0;
-
     job->num_pids = num_pids;
     job->alive_count = num_pids;
     job->leader_pid = pids[0];
@@ -95,14 +92,11 @@ static Job *job_register(pid_t *pids, char **process_names, int num_pids, int ou
     job->next = NULL;
     job->job_number = next_job_number++;
 
-    if (job_tail == NULL) {
-        job_head = job_tail = job;
-    } 
+    if (job_tail == NULL) job_head = job_tail = job;
     else {
         job_tail->next = job;
         job_tail = job;
     }
-
     return job;
 }
 
@@ -136,6 +130,14 @@ static void free_job(Job *job) {
     free(job->proc_state);
     free(job->output_fds);
     free(job);
+    if (job->full_commands) {
+        for (int i = 0; i < job->num_pids; i++) {
+            if (job->full_commands[i]) {
+                free(job->full_commands[i]);
+            }
+        }
+        free(job->full_commands);
+    }
 }
 
 static void reap_registered_children(void) {
@@ -219,11 +221,8 @@ static void reap_registered_children(void) {
 
 static void sigchld_handler(int sig) {
     (void)sig;
-    int saved_errno = errno;
-
-    reap_registered_children();
-
-    errno = saved_errno;
+    
+    pending_reap = 1;
 }
 
 void jobs_init(void) { // set sigchld for all 
@@ -251,6 +250,11 @@ void jobs_flush_pending(void) {
     sigset_t old;
     block_sigchld(&old);
 
+    if (pending_reap) {
+        reap_registered_children();
+        pending_reap = 0;
+    }
+
     count = pending_count;
     for (int i = 0; i < count; i++) {
         memcpy(local[i], pending_messages[i], sizeof(local[i]));
@@ -276,18 +280,6 @@ void jobs_print_activities(void) {
         for (int i = 0; i < job->num_pids; i++) {
             if (job->pids[i] <= 0) {
                 continue; 
-            }
-
-            int status;
-            pid_t r = waitpid(job->pids[i], &status, WNOHANG | WUNTRACED | WCONTINUED);
-
-            if (r > 0) {
-                if (WIFSTOPPED(status)) {
-                    job->proc_state[i] = 'S';
-                } 
-                else if (WIFCONTINUED(status)) {
-                    job->proc_state[i] = 'R';
-                }
             }
 
             const char* name;
@@ -477,6 +469,7 @@ static int launch_background_single(Token *seg_start) {
 
     pid_t *pids = malloc(sizeof(pid_t)); // allocate pid array
     char** process_names;
+    char** full_commands = malloc(sizeof(char *));
 
     if (pids != NULL)
         process_names = malloc(sizeof(char *));
@@ -496,8 +489,9 @@ static int launch_background_single(Token *seg_start) {
 
     pids[0] = pid; // set to parent pid
     process_names[0] = strdup(argv[0]); // save separate copy of string to precoessnames
+    full_commands[0] = join_argv(argv, argc);
 
-    Job *job = job_register(pids, process_names, 1, output_temp_fd, output_fds, output_count);
+    Job *job = job_register(pids, process_names, full_commands, 1, output_temp_fd, output_fds, output_count);
     // saves child as a background job
 
     restore_mask(&old_mask);
@@ -559,6 +553,8 @@ static int launch_background_pipeline(Token *tokens) { // both pipeline and &
     } 
     else process_names = NULL;
 
+    char **full_commands = malloc((size_t)stage_count * sizeof(char *));
+    
     if (pids == NULL || process_names == NULL) {
         fprintf(stderr, "cshell: memory allocation failed\n");
         for (int i = 0; i < pipe_count; i++) {
@@ -601,6 +597,7 @@ static int launch_background_pipeline(Token *tokens) { // both pipeline and &
         }
 
         process_names[stage] = strdup(argv[0]);
+        full_commands[stage] = join_argv(argv, argc);
 
         int is_builtin = (strcmp(argv[0], "hop") == 0 || strcmp(argv[0], "reveal") == 0 ||
          strcmp(argv[0], "peek") == 0 || strcmp(argv[0], "locate") == 0 || strcmp(argv[0], "activities") == 0);
@@ -734,7 +731,7 @@ static int launch_background_pipeline(Token *tokens) { // both pipeline and &
                         _exit(1);
                     }
                     close(fd);
-                    break;
+                    // break;
                 }
                 output_token = output_token->next;
             }
@@ -781,7 +778,8 @@ static int launch_background_pipeline(Token *tokens) { // both pipeline and &
     }
     free(pipes);
 
-    Job *job = job_register(pids, process_names, stage_count, -1, NULL, 0);
+    // Update the function call
+    Job *job = job_register(pids, process_names, full_commands, stage_count, -1, NULL, 0);
     //registers whole pipeline as one job
 
     restore_mask(&old_mask);
@@ -860,16 +858,14 @@ void jobs_kill_all_sighup(void) {
     }
 }
 
-void jobs_register_stopped(pid_t *pids, char **process_names, int num_pids, int out_tmp, int *out_fds, int out_count) {
-    Job *job = job_register(pids, process_names, num_pids, out_tmp, out_fds, out_count);
+void jobs_register_stopped(pid_t *pids, char **process_names, char **full_commands, int num_pids, int out_tmp, int *out_fds, int out_count) {
+    Job *job = job_register(pids, process_names, full_commands, num_pids, out_tmp, out_fds, out_count);
     if (job != NULL) {
-        for (int i = 0; i < num_pids; i++) {
-            job->proc_state[i] = 'S'; // stopped
-        }
+        for (int i = 0; i < num_pids; i++) job->proc_state[i] = 'S'; 
         
         printf("[%d] + Stopped    ", job->job_number);
         for (int i = 0; i < num_pids; i++) {
-            printf("%s", process_names[i] ? process_names[i] : "?");
+            printf("%s", full_commands[i] ? full_commands[i] : "?");
             if (i < num_pids - 1) printf(" | ");
         }
         printf("\n");

@@ -22,7 +22,7 @@ void jobs_print_activities(void);
 
 int jobs_has_stopped();
 void jobs_kill_all_sighup();
-void jobs_register_stopped(pid_t *pids, char** process_names, int num_pids, int out_tmp, int *out_fds, int out_count);
+void jobs_register_stopped(pid_t *pids, char **process_names, char **full_commands, int num_pids, int out_tmp, int *out_fds, int out_count);
 
 typedef struct Job {
     int job_number;
@@ -49,5 +49,7 @@ Job* jobs_get_job_by_id(int job_number);
 void jobs_remove_job_public(Job* target);
 
 int jobs_is_pid_tracked(pid_t pid);
+
+char* join_argv(char **argv, int argc);
 
 #endif

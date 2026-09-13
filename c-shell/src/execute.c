@@ -12,7 +12,7 @@
 #include <fcntl.h>
 #include <errno.h>
 
-static char* join_argv(char **argv, int argc) {
+char* join_argv(char **argv, int argc) {
     size_t len = 0;
     for (int i = 0; i < argc; i++) {
         len += strlen(argv[i]) + 1; 
@@ -408,6 +408,16 @@ static int execute_pipeline(Token *tokens) {
         return -1;
     }
 
+    char **full_commands = malloc((size_t)stage_count * sizeof(char *));
+    if (full_commands == NULL) {
+        for (int i = 0; i < pipe_count; i++) {
+            close(pipes[i][0]);
+            close(pipes[i][1]);
+        }
+        free(pipes);
+        return -1;
+    }
+    
     Token *stage_start = tokens;
 
     for (int stage = 0; stage < stage_count; stage++) {
@@ -431,7 +441,8 @@ static int execute_pipeline(Token *tokens) {
 
         char executable[PATH_MAX];
 
-        proc_names[stage] = join_argv(argv, argc);
+        proc_names[stage] = strdup(argv[0]);
+        full_commands[stage] = join_argv(argv, argc);
 
         int command_found = find_command(argv[0], executable,sizeof(executable));
         // put absolute path of command in executable
@@ -560,8 +571,6 @@ static int execute_pipeline(Token *tokens) {
                         exit(EXIT_FAILURE);
                     }
                     close(fd);
-
-                    break;
                 }
 
                 output_token = output_token->next;
@@ -609,7 +618,7 @@ static int execute_pipeline(Token *tokens) {
         if (waitpid(pids[i], &status, WUNTRACED) == -1) {
             perror("cshell: waitpid"); 
         }
-        if (WIFSTOPPED(status)) {
+        else if (WIFSTOPPED(status)) {
             is_stopped = 1;
         }
     }
@@ -617,11 +626,15 @@ static int execute_pipeline(Token *tokens) {
     terminal_claim_for_shell();
 
     if (is_stopped) {
-        jobs_register_stopped(pids, proc_names, stage_count, -1, NULL, 0);
+        jobs_register_stopped(pids, proc_names, full_commands, stage_count, -1, NULL, 0);
     } else {
         free(pids);
-        for(int i = 0; i < stage_count; i++) free(proc_names[i]);
+        for(int i = 0; i < stage_count; i++) {
+            free(proc_names[i]);
+            free(full_commands[i]);
+        }
         free(proc_names);
+        free(full_commands);
     }
 
     free(pids);
@@ -897,11 +910,12 @@ int execute_command(Token *tokens) {
     if (WIFSTOPPED(status)) {
         pid_t *saved_pids = malloc(sizeof(pid_t));
         char **saved_names = malloc(sizeof(char*));
+        char **saved_full = malloc(sizeof(char*));
         saved_pids[0] = pid;
         saved_names[0] = join_argv(argv, argc);
+        saved_full[0] = join_argv(argv, argc);
 
-        jobs_register_stopped(saved_pids, saved_names, 1, output_temp_fd, output_fds, output_count);
-        
+        jobs_register_stopped(saved_pids, saved_names, saved_full, 1, output_temp_fd, output_fds, output_count);
         //prevent parent from closing these FDs, the job tracker owns them now
         output_temp_fd = -1;
         output_count = 0;

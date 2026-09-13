@@ -29,6 +29,7 @@ typedef struct Job {
     pid_t *pids;
     char **process_names; // one per pid
     char *proc_state; 
+    char** full_commands;
     int num_pids;
     int alive_count;
     pid_t leader_pid;     // also the pgid

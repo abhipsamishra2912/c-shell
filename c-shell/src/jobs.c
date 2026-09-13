@@ -129,7 +129,7 @@ static void free_job(Job *job) {
     free(job->process_names);
     free(job->proc_state);
     free(job->output_fds);
-    free(job);
+    
     if (job->full_commands) {
         for (int i = 0; i < job->num_pids; i++) {
             if (job->full_commands[i]) {
@@ -138,6 +138,8 @@ static void free_job(Job *job) {
         }
         free(job->full_commands);
     }
+
+    free(job);
 }
 
 static void reap_registered_children(void) {

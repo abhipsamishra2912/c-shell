@@ -41,7 +41,10 @@ int execute_resume(int argc, char** argv) {
         }
     }
     else if (strcmp(argv[1], "bg") == 0) {
-        if (argc > 2) return -1;
+        if (argc > 2) {
+            fprintf(stderr, "resume: invalid syntax\n");
+            return -1;
+        }
     }
     else {
         fprintf(stderr, "resume: invalid syntax\n");

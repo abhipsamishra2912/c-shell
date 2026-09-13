@@ -156,6 +156,7 @@ static int reveal_directory(const char *path, int show_hidden, int recursive, co
 
     while ((entry = readdir(dir)) != NULL) {
         const char *name = entry->d_name; // dname has null terminated filename
+        if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0) continue;
         if (!show_hidden && name[0] == '.') {
             continue; // hidden
         }
@@ -228,13 +229,15 @@ static int reveal_directory(const char *path, int show_hidden, int recursive, co
 
         int is_dir = S_ISDIR(info.st_mode);
 
-        if (is_dir) {
+        if (is_dir && recursive) {
             if (display_prefix == NULL) {
                 printf("%s/\n", names[i]);
-            } else {
+            } 
+            else {
                 printf("%s/%s/\n", display_prefix, names[i]);
             }
-        } else {
+        } 
+        else {
             if (display_prefix == NULL) {
                 printf("%s\n", names[i]);
             } else {

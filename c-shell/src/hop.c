@@ -102,6 +102,11 @@ static int hop_one(shellState* shell, const char* arg) {
             return -1;
         }
 
+        char frecency_file[PATH_MAX];
+        if (get_frecency_file(frecency_file, sizeof(frecency_file)) == 0) {
+            update_frecency(frecency_file, shell->previous_dir);
+        }
+        
         if(snprintf(shell->previous_dir, sizeof(shell->previous_dir), "%s", current_dir) < 0) return -1;
 
         shell->has_previous_dir = 1;

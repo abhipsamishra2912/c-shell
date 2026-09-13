@@ -1,4 +1,5 @@
 #include "snoop.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -8,6 +9,7 @@
 #include <sys/user.h>
 #include <time.h>
 #include <errno.h>
+#include <signal.h>
 
 #define MAX_SYSCALLS 500
 

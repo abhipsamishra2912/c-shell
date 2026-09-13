@@ -36,12 +36,14 @@ int prompt_init(shellState* shell) {
     struct passwd *pw = getpwuid(uid);
 
     // printf("username: %s\n", pw->pw_name);
-    if (pw == NULL || pw->pw_name == NULL) {
-        fprintf(stderr, "cshell: unable to determine username\n");
+    if (pw == NULL) {
+        fprintf(stderr, "cshell: unable to get user info\n");
+        return -1;
     }
     
     if (strlen(pw->pw_name) >= sizeof(shell->username)) {
         fprintf(stderr, "cshell: username is too long\n");
+        return -1;
     }
 
     strcpy(shell->username, pw->pw_name);

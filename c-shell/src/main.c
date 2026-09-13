@@ -54,6 +54,8 @@ int main() {
     int consecutive_eof = 0;
 
     while (1) {
+        jobs_flush_pending(); 
+
         if (display_prompt(&shell) == -1) {
             return -1;
         }

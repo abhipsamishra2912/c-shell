@@ -207,9 +207,9 @@ static void reap_registered_children(void) {
                     }
                 } else {
                     write(STDOUT_FILENO, buf, (size_t)len);
-                    if (reprompt_cb != NULL) {
-                        reprompt_cb();
-                    }
+                    // if (reprompt_cb != NULL) {
+                    //     reprompt_cb();
+                    // }
                 }
             }
 
@@ -232,7 +232,8 @@ void jobs_init(void) { // set sigchld for all
 
     sa.sa_handler = sigchld_handler; // when SIGCHLD occurs call sigchld_handler
     sigemptyset(&sa.sa_mask); 
-    sa.sa_flags = SA_RESTART;
+
+    sa.sa_flags = 0;
 
     sigaction(SIGCHLD, &sa, NULL);
 }

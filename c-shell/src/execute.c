@@ -615,10 +615,13 @@ static int execute_pipeline(Token *tokens) {
     int is_stopped = 0;
     for (int i = 0; i < stage_count; i++) {
         int status;
-        if (waitpid(pids[i], &status, WUNTRACED) == -1) {
+        while (waitpid(pids[i], &status, WUNTRACED) == -1) {
+            if (errno == EINTR) continue; 
             perror("cshell: waitpid"); 
+            break;
         }
-        else if (WIFSTOPPED(status)) {
+        
+        if (WIFSTOPPED(status)) {
             is_stopped = 1;
         }
     }
@@ -637,7 +640,7 @@ static int execute_pipeline(Token *tokens) {
         free(full_commands);
     }
 
-    free(pids);
+    // free(pids);
     free(pipes);
 
     return 0;

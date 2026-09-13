@@ -8,6 +8,8 @@
 #include "jobs.h"
 #include "resume.h"
 #include "ping.h"
+#include "spy.h"
+#include "snoop.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -145,6 +147,28 @@ int execute_shell_command(shellState *shell, Token *tokens) {
         if (argc < 0) return -1;
         
         int result = execute_ping(argc, argv);
+        free(argv);
+        return (result == -1) ? 1 : 0;
+    }
+
+    // spy f1
+    if (strcmp(tokens->value, "spy") == 0) {
+        char **argv = NULL;
+        int argc = build_builtin_argv(tokens->next, &argv);
+        if (argc < 0) return -1;
+        
+        int result = execute_spy(argc, argv);
+        free(argv);
+        return (result == -1) ? 1 : 0;
+    }
+
+    // snoop f2
+    if (strcmp(tokens->value, "snoop") == 0) {
+        char **argv = NULL;
+        int argc = build_builtin_argv(tokens->next, &argv);
+        if (argc < 0) return -1;
+        
+        int result = execute_snoop(argc, argv);
         free(argv);
         return (result == -1) ? 1 : 0;
     }

@@ -61,21 +61,28 @@ int main() {
         ssize_t input = getline(&line, &capacity, stdin);
 
         if (input == -1) {
-            if (errno == EINTR) {
+            if (feof(stdin)) {
+                if (jobs_has_stopped() && consecutive_eof == 0) {
+                    printf("\ncshell: there are stopped jobs\n");
+                    consecutive_eof = 1;
+                    clearerr(stdin); 
+                    continue;
+                }
+
+                jobs_kill_all_sighup(); 
+                printf("\n"); 
+                break;
+            }
+            else if (errno == EINTR) {
                 clearerr(stdin); 
                 continue;        
             }
-            if (jobs_has_stopped() && consecutive_eof == 0) {
-                printf("\ncshell: there are stopped jobs\n");
-                consecutive_eof = 1;
-                clearerr(stdin); 
-                continue;
+            else {
+                perror("cshell: getline");
+                break;
             }
-            
-            jobs_kill_all_sighup(); // Kill all jobs before exiting
-            printf("\n"); // Clean exit formatting
-            break;
         }
+        consecutive_eof = 0;
 
         Token *tokens = NULL;
 

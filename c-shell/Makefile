@@ -28,7 +28,9 @@ SRC = src/main.c \
       src/dispatch.c \
       src/terminal.c \
       src/resume.c \
-      src/ping.c
+      src/ping.c \
+      src/spy.c \
+      src/snoop.c
 
 OBJ = $(SRC:.c=.o)
 

@@ -184,3 +184,13 @@ void            virtio_disk_intr(void);
 
 // number of elements in fixed-size array
 #define NELEM(x) (sizeof(x) / sizeof((x)[0]))
+
+#ifdef MLFQ
+struct proc *mlfq_pick_next();
+int mlfq_tick(struct proc*);
+void mlfq_boost();
+void mlfq_enqueue(struct proc*, int);
+int mlfq_higher_queue_nonempty(int);
+uint64 mlfq_next_tick_stamp(void);
+#endif
+

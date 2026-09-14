@@ -496,6 +496,7 @@ int process_file(const char *path, const PeekOptions *options, long long *global
 }
 
 int execute_peek(int argc, char **argv) {
+    // last_byte_newline = 1;
     PeekOptions options;
     int first_file;
 

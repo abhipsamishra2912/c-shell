@@ -18,6 +18,12 @@ struct context {
   uint64 s11;
 };
 
+#ifdef MLFQ
+#define NQUEUE 4
+extern const int mlfq_quantum[NQUEUE]; // {1,4,8,16}
+#define BOOST_INTERVAL 48
+#endif
+
 // Per-CPU state.
 struct cpu {
   struct proc *proc;      // The process running on this cpu, or null.
@@ -101,4 +107,15 @@ struct proc {
   struct file *ofile[NOFILE];  // Open files
   struct inode *cwd;           // Current directory
   char name[16];               // Process name (debugging)
+
+
+  #ifdef MLFQ
+  int mlfq_queue;         // current queue: 0 (highest) 3 (lowest)
+  int mlfq_ticks;         // ticks consumed in current slice, resets each time it (re)starts running
+  int mlfq_enqueue_tick;  // global tick count when it was placed in its queue
+  #endif
+
+  #ifdef FIFO
+  int fifo_ts;   // arrival order — lower means earlier
+#endif
 };

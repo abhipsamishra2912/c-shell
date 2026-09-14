@@ -92,6 +92,9 @@ int prepare_input(Token *tokens, int *temp_fd) {
         else if (current->type == TOKEN_WORD) {
             // do nothing 
         }
+        else if (current->type == TOKEN_GT || current->type == TOKEN_GTGT) {
+            current = current->next;   //skip the filename word too
+        }
         else {
             break;
         }
@@ -891,7 +894,9 @@ int execute_command(Token *tokens) {
 
     int status;
     //parent waiting for child
-    if (waitpid(pid, &status, WUNTRACED) == -1) {
+    pid_t w;
+    while ((w = waitpid(pid, &status, WUNTRACED)) == -1) {
+        if (errno == EINTR) continue;
         perror("cshell: waitpid");
 
         if (output_temp_fd != -1) {

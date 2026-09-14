@@ -142,6 +142,10 @@ static void free_job(Job *job) {
     free(job);
 }
 
+void jobs_free_job_public(Job* target) { 
+    free_job(target); 
+}
+
 static void reap_registered_children(void) {
     Job *job = job_head;
 
@@ -406,6 +410,8 @@ static int launch_background_single(Token *seg_start) {
     // SIGCHLD is sent to the shell when one of its child processes exits stops continues
     // we block it here so that we can fork child and register it as a job
 
+    // int sync_pipe[2];
+    // pipe(sync_pipe);
     pid_t pid = fork(); // create child
 
     if (pid == -1) {
@@ -436,6 +442,10 @@ static int launch_background_single(Token *seg_start) {
         //SIGTTOU Normally sent to a background process group that tries to perform certain terminal operations
         //ignore them so can manage process groups/job control without itself getting stopped unexpectedly.
 
+        // close(sync_pipe[1]);
+        // char buf;
+        // read(sync_pipe[0], &buf, 1);   // blocks until parent closes/writes
+        // close(sync_pipe[0]);
         setpgid(0, 0); // put child into own process group
 
         if (input_fd != -1) {
@@ -510,6 +520,8 @@ static int launch_background_single(Token *seg_start) {
     else {
         printf("[%d] %d\n", job->job_number, (int)pid);
         fflush(stdout);
+        // close(sync_pipe[1]);           // releases the child
+        // close(sync_pipe[0]);
     }
 
     free(argv);
@@ -579,6 +591,8 @@ static int launch_background_pipeline(Token *tokens) { // both pipeline and &
     sigset_t old_mask;
     block_sigchld(&old_mask);
 
+    //int sync_pipe[2];
+
     for (int stage = 0; stage < stage_count; stage++) {
         Token *stage_end = find_stage_end(stage_start);
 
@@ -624,6 +638,7 @@ static int launch_background_pipeline(Token *tokens) { // both pipeline and &
             check_token = check_token->next;
         }
 
+        // pipe(sync_pipe);
         pid_t pid = fork();
 
         // basically 
@@ -654,6 +669,11 @@ static int launch_background_pipeline(Token *tokens) { // both pipeline and &
             signal(SIGTSTP, SIG_DFL);
             signal(SIGTTIN, SIG_DFL); //allows process to be Stopped
             signal(SIGTTOU, SIG_DFL);
+
+            // close(sync_pipe[1]);
+            // char buf;
+            // read(sync_pipe[0], &buf, 1);   // blocks until parent closes/writes
+            // close(sync_pipe[0]);
 
             if (stage == 0) {
                 setpgid(0, 0);
@@ -795,6 +815,8 @@ static int launch_background_pipeline(Token *tokens) { // both pipeline and &
     else {
         printf("[%d] %d\n", job->job_number, (int)pids[0]);
         fflush(stdout);
+    //     close(sync_pipe[1]);           // releases the child
+    //     close(sync_pipe[0]);
     }
 
     return 0;

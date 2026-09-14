@@ -75,57 +75,70 @@ int execute_resume(int argc, char** argv) {
             printf("%s", job->process_names[i] ? job->process_names[i] : "?");
             if (i < job->num_pids - 1) printf(" | ");
         }
-        printf("\n");
-        fflush(stdout);
+    printf("\n");
+    fflush(stdout);
 
-        terminal_give_to_job(job->leader_pid);
-        kill(-job->leader_pid, SIGCONT);
+    terminal_give_to_job(job->leader_pid);
+    kill(-job->leader_pid, SIGCONT);
 
-        if (timeout_sec > 0) alarm(timeout_sec);
+    if (timeout_sec > 0) alarm(timeout_sec);
 
-        int is_stopped = 0;
-        for (int i = 0; i < job->num_pids; i++) {
-            if (job->pids[i] <= 0) continue;
-            
-            int status;
+    int is_stopped = 0;
+    int timed_out_break = 0;                              // NEW
+
+    for (int i = 0; i < job->num_pids && !timed_out_break; i++) {   // CHANGED condition
+        if (job->pids[i] <= 0) continue;
+
+        int status;
+        pid_t w;
+
+        for (;;) {                                        // NEW inner retry loop
             sigset_t block_mask, old_mask;
             sigemptyset(&block_mask);
             sigaddset(&block_mask, SIGCHLD);
             sigprocmask(SIG_BLOCK, &block_mask, &old_mask);
 
-            pid_t w = waitpid(job->pids[i], &status, WUNTRACED);
-            
-            if (w == -1 && errno == EINTR && resume_timeout_fired) {
+            w = waitpid(job->pids[i], &status, WUNTRACED);
+
+            if (w == -1 && errno == EINTR) {
+                if (resume_timeout_fired) {
+                    sigprocmask(SIG_SETMASK, &old_mask, NULL);
+                    timed_out_break = 1;
+                    break;          // out of inner for(;;) only
+                }
                 sigprocmask(SIG_SETMASK, &old_mask, NULL);
-                break; 
+                continue;           // spurious EINTR: retry same pid
             }
 
             if (w > 0) {
                 if (WIFSTOPPED(status)) is_stopped = 1;
-                else job->pids[i] = -1; 
+                else job->pids[i] = -1;
             }
             sigprocmask(SIG_SETMASK, &old_mask, NULL);
+            break;                  // done with this pid
         }
+    }
 
-        if (timeout_sec > 0) {
-            alarm(0); 
-            sigaction(SIGALRM, &old_sa, NULL); 
+    if (timeout_sec > 0) {
+        alarm(0);
+        sigaction(SIGALRM, &old_sa, NULL);
 
-            if (resume_timeout_fired) {
-                fprintf(stderr, "resume: job timed out\n");
-                kill(-job->leader_pid, SIGTERM);
-                jobs_remove_job_public(job);
-            }
+        if (resume_timeout_fired) {
+            fprintf(stderr, "resume: job timed out\n");
+            kill(-job->leader_pid, SIGTERM);
+            jobs_remove_job_public(job);
         }
+    }
 
-        if (is_stopped) {
-            for (int i = 0; i < job->num_pids; i++) {
-                if (job->pids[i] > 0) job->proc_state[i] = 'S';
-            }
+    if (is_stopped) {
+        for (int i = 0; i < job->num_pids; i++) {
+            if (job->pids[i] > 0) job->proc_state[i] = 'S';
         }
-        terminal_claim_for_shell();
+    }
+    terminal_claim_for_shell();
 
-    } else {
+} 
+    else {
         printf("[%d] + Running    ", job->job_number);
         for (int i = 0; i < job->num_pids; i++) {
             printf("%s", job->process_names[i] ? job->process_names[i] : "?");

@@ -19,6 +19,8 @@ fetchaddr(uint64 addr, uint64 *ip)
     return -1;
   return 0;
 }
+extern uint64 sys_sleep(void);
+
 
 // Fetch the nul-terminated string at addr from the current process.
 // Returns length of string, not including nul, or -1 for error.
@@ -130,6 +132,7 @@ static uint64 (*syscalls[])(void) = {
   [SYS_mkdir]   = sys_mkdir,
   [SYS_close]   = sys_close,
   [SYS_sync]    = sys_sync,
+  [SYS_sleep]   = sys_sleep,
   // clang-format on
 };
 

@@ -82,9 +82,26 @@ usertrap(void)
     kexit(-1);
 
   // give up the CPU if this is a timer interrupt.
-  if (which_dev == 2)
-    yield();
+  if (which_dev == 2) {
+  #ifdef MLFQ
+    acquire(&tickslock);
+    int t = ticks;
+    release(&tickslock);
 
+  if (t % BOOST_INTERVAL == 0) mlfq_boost();
+
+  if (myproc() != 0) {
+    struct proc* p = myproc();
+    acquire(&p->lock);
+    int should_preempt = mlfq_tick(p);
+    release(&p->lock);
+    if (should_preempt) yield();
+  }
+  #elif defined(FIFO)
+  #else
+    yield();
+  #endif
+}
   prepare_return();
 
   // the user page table to switch to, for trampoline.S
@@ -154,8 +171,12 @@ kerneltrap()
   }
 
   // give up the CPU if this is a timer interrupt.
-  if (which_dev == 2 && myproc() != 0)
-    yield();
+  if (which_dev == 2 && myproc() != 0) {
+    #ifdef FIFO
+    #else 
+      yield();
+    #endif
+  }
 
   // the yield() may have caused some traps to occur,
   // so restore trap registers for use by kernelvec.S's sepc instruction.

@@ -19,16 +19,16 @@ extern void forkret(void);
 static void freeproc(struct proc *p);
 
 extern char trampoline[]; // trampoline.S
-
 // helps ensure that wakeups of wait()ing
 // parents are not lost. helps obey the
 // memory model when using p->parent.
 // must be acquired before any p->lock.
 struct spinlock wait_lock;
 
-// Allocate a page for each process's kernel stack.
-// Map it high in memory, followed by an invalid
-// guard page.
+#ifdef FIFO
+static int fifo_clock = 0;
+#endif
+
 void
 proc_mapstacks(pagetable_t kpgtbl)
 {
@@ -125,6 +125,16 @@ found:
   p->pid = allocpid();
   p->state = USED;
 
+  #ifdef MLFQ
+  p->mlfq_queue = 0;
+  p->mlfq_ticks = 0;
+  p->mlfq_enqueue_tick = 0; 
+  #endif
+
+  #ifdef FIFO
+  p->fifo_ts = fifo_clock++;
+  #endif
+
   // Allocate a trapframe page.
   if ((p->trapframe = (struct trapframe *)kalloc()) == 0) {
     freeproc(p);
@@ -167,6 +177,13 @@ freeproc(struct proc *p)
   p->chan = 0;
   p->killed = 0;
   p->xstate = 0;
+
+  #ifdef MLFQ
+  p->mlfq_queue = 0;
+  p->mlfq_ticks = 0;
+  p->mlfq_enqueue_tick = 0;
+  #endif
+
   p->state = UNUSED;
 }
 
@@ -222,6 +239,10 @@ userinit(void)
 
   p = allocproc();
   initproc = p;
+
+  #ifdef MLFQ
+  mlfq_enqueue(p, 0); //new process → end of queue 0
+  #endif
 
   p->cwd = namei("/");
 
@@ -299,6 +320,10 @@ kfork(void)
 
   acquire(&np->lock);
   np->state = RUNNABLE;
+  #ifdef MLFQ
+  mlfq_enqueue(np, 0);
+  #endif
+
   release(&np->lock);
 
   return pid;
@@ -438,10 +463,52 @@ scheduler(void)
     // processes are waiting. Then turn them back off
     // to avoid a possible race between an interrupt
     // and wfi.
+
     intr_on();
-    intr_off();
 
     int found = 0;
+
+    #ifdef MLFQ
+    intr_off();
+    p = mlfq_pick_next(); // returns with p->lock held, or 0
+    if(p != 0){
+      p->state = RUNNING;
+      c->proc = p;
+      swtch(&c->context, &p->context);
+      mycpu()->intena = 0;
+      c->proc = 0;
+      release(&p->lock);
+      found = 1;
+    }
+    #elif defined(FIFO)
+    {
+      struct proc *best = 0;
+      for(p = proc; p < &proc[NPROC]; p++){
+        acquire(&p->lock);
+        if(p->state != RUNNABLE){
+          release(&p->lock);
+          continue;
+        }
+        if(best == 0 || p->fifo_ts < best->fifo_ts){
+          if(best) release(&best->lock);
+          best = p;
+        } else {
+          release(&p->lock);
+        }
+      }
+      if(best != 0){
+        best->state = RUNNING;
+        c->proc = best;
+        swtch(&c->context, &best->context);
+        mycpu()->intena = 0;
+        c->proc = 0;
+        release(&best->lock);
+        found = 1;
+      }
+    }
+  #else
+    intr_off();
+
     for (p = proc; p < &proc[NPROC]; p++) {
       acquire(&p->lock);
       if (p->state == RUNNABLE) {
@@ -462,6 +529,7 @@ scheduler(void)
       }
       release(&p->lock);
     }
+    #endif
     if (found == 0) {
       // nothing to run; stop running on this core until an interrupt.
       asm volatile("wfi");
@@ -589,6 +657,9 @@ wakeup(void *chan)
       // go to sleep, also set it back to RUNNING.
       if (p->state == SLEEPING) {
         p->state = RUNNABLE;
+        #ifdef MLFQ
+          p->mlfq_enqueue_tick = mlfq_next_tick_stamp(); // just bumps the counter, doesn't touch mlfq_ticks or mlfq_queue
+        #endif
       }
     }
     release(&p->lock);
@@ -696,6 +767,16 @@ procdump(void)
     else
       state = "???";
     printk("%d %s %s", p->pid, state, p->name);
-    printk("\n");
+
+    #ifdef MLFQ
+       printk("  q=%d  slice_used=%d/%d  enq_ts=%d", p->mlfq_queue, 
+        p->mlfq_ticks, mlfq_quantum[p->mlfq_queue], p->mlfq_enqueue_tick);
+    #endif
+       printk("\n");
   }
+  #ifdef MLFQ
+  acquire(&tickslock);
+  printk("global ticks=%d ticks_since_last_boost=%d\n", ticks, ticks % BOOST_INTERVAL);
+  release(&tickslock);
+  #endif
 }

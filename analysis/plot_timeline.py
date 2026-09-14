@@ -23,6 +23,13 @@ for i, pid in enumerate(pids):
     plt.step(xs, ys, where="post", marker="o", label=f"pid {pid}",
               color=colors[i % len(colors)])
 
+plt.gcf().text(
+        0.99, 0.01,
+        "abhipsa.mishra",
+        ha="right", va="bottom", fontsize=7, color="gray", alpha=0.6,
+)
+
+
 plt.xlabel("Ticks since scheduler start")
 plt.ylabel("Queue ID")
 plt.yticks([0, 1, 2, 3])

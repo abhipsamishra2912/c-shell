@@ -76,7 +76,7 @@ if __name__ == "__main__":
 
     plt.gcf().text(
         0.99, 0.01,
-        "Abhipsa Mishra \u2014 CS3.301 Mini-Project 1",
+        "abhipsa.mishra",
         ha="right", va="bottom", fontsize=7, color="gray", alpha=0.6,
     )
 

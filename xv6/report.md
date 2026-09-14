@@ -105,7 +105,7 @@ separated by voluntary `sleep()` calls, pid 7/8/9). Every queue
 transition is logged by the kernel as `MLFQTRACE pid=... tick=...
 queue=...`, parsed into the timeline below.
 
-![MLFQ queue timeline](../analysis/mlfq_timeline.png)
+![MLFQ queue timeline](../mlfq_timeline.png)
 
 *Figure 1: Queue membership over time for each process, `SCHEDULER=MLFQ`.
 X-axis is ticks since scheduler start; Y-axis is queue ID (0 = highest
@@ -157,7 +157,7 @@ isolating pure ready-queue wait from blocked/sleeping time would require
 additional kernel-side instrumentation beyond what this comparison
 harness captures.)*
 
-![Scheduler comparison](../analysis/comparison_bar_chart.png)
+![Scheduler comparison](../comparison_bar_chart.png)
 
 *Figure 2: Average turnaround, waiting, and response time by scheduler.*
 

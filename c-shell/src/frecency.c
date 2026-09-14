@@ -69,7 +69,9 @@ static int load_entries(const char* file_path, FrecencyEntry *entries, size_t *c
 int update_frecency(const char* file_path, const char* directory) {
     if (file_path == NULL || directory == NULL) return -1;
 
-    FrecencyEntry entries[MAX_ENTRIES];
+    FrecencyEntry *entries = malloc(MAX_ENTRIES * sizeof(FrecencyEntry));
+    if (!entries) return -1;
+
     size_t count = 0;
 
     if (load_entries(file_path, entries, &count) == -1) return -1;
@@ -87,6 +89,7 @@ int update_frecency(const char* file_path, const char* directory) {
             entries[i].last_visit = now;
 
             return save_entries(file_path, entries, count);
+            free(entries);
         }
     }
 
@@ -104,11 +107,12 @@ int update_frecency(const char* file_path, const char* directory) {
 
     return save_entries(file_path, entries, count);
 
+    free(entries);
     return 0;
 }
 
 static long long calculate_score(const FrecencyEntry *entry) {
-    return (entry->frequency * 1000000UL) + (entry->last_visit - 1700000000ULL);
+    return (entry->frequency * 1000000LL) + (entry->last_visit - 1700000000LL);
 }
 
 int find_frecency(const char* file_path, const char* query, char* result, size_t result_size) {
@@ -123,7 +127,7 @@ int find_frecency(const char* file_path, const char* query, char* result, size_t
 
     int found = 0;
     size_t best_index = 0;
-    unsigned long best_score = 0;
+    long long best_score = 0;
 
     for (size_t i = 0; i < count; i++) {
         if(strstr(entries[i].path, query) == NULL) continue; // match for substring not found
@@ -136,7 +140,7 @@ int find_frecency(const char* file_path, const char* query, char* result, size_t
 
         if (!S_ISDIR(info.st_mode)) continue; // if not directory
 
-        unsigned long score = calculate_score(&entries[i]);        
+        long long score = calculate_score(&entries[i]);        
 
         if (!found || score > best_score) {
             found = 1;

@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <signal.h>
 #include <sys/types.h>
+#include <errno.h>
 
 int execute_ping(int argc, char **argv) {
     if (argc != 2) {
@@ -47,7 +48,12 @@ int execute_ping(int argc, char **argv) {
     }
 
     if (kill(target_pid, sig_to_send) == -1) {
-        perror("ping: kill");
+        if (errno == ESRCH) {
+        fprintf(stderr, "ping: no such process found\n");
+        } 
+        else {
+            perror("ping: kill");
+        }
         return -1;
     }
 

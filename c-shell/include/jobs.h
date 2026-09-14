@@ -52,4 +52,6 @@ int jobs_is_pid_tracked(pid_t pid);
 
 char* join_argv(char **argv, int argc);
 
+void jobs_free_job_public(Job* target);
+
 #endif
